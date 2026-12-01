@@ -522,6 +522,27 @@ export type TransactionBody = {
   proposalProcedures?: CddlNonEmptyOrderedSet<ProposalProcedure>
   treasury?: Coin
   donation?: Coin
+  subTransactions?: CddlNonEmptyOrderedSet<SubTransaction>
+}
+
+// Sub-transaction body (CIP-118): a transaction body without the fee,
+// the update, the collateral fields and sub-transactions
+export type SubTransactionBody = Omit<
+  TransactionBody,
+  | 'fee'
+  | 'update'
+  | 'collateralInputs'
+  | 'collateralReturnOutput'
+  | 'totalCollateral'
+  | 'subTransactions'
+>
+
+// Sub-transaction (CIP-118), in a transaction body or alone in a file
+export type SubTransaction = {
+  body: SubTransactionBody
+  witnessSet: Unparsed
+  auxiliaryData: Unparsed // null for nil
+  originalCbor?: Buffer // only of a sub-transaction in a transaction body
 }
 
 export type Transaction = {

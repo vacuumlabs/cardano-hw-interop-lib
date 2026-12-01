@@ -95,6 +95,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       proposalProcedures: undefined,
       treasury: undefined,
       donation: undefined,
+      subTransactions: undefined,
     },
   },
   {
@@ -145,6 +146,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       proposalProcedures: undefined,
       treasury: undefined,
       donation: undefined,
+      subTransactions: undefined,
     },
   },
   {
@@ -208,6 +210,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       proposalProcedures: undefined,
       treasury: undefined,
       donation: undefined,
+      subTransactions: undefined,
     },
   },
   {
@@ -259,6 +262,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       proposalProcedures: undefined,
       treasury: undefined,
       donation: undefined,
+      subTransactions: undefined,
     },
   },
   {
@@ -369,6 +373,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       proposalProcedures: undefined,
       treasury: undefined,
       donation: undefined,
+      subTransactions: undefined,
     },
   },
   {
@@ -536,6 +541,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       proposalProcedures: undefined,
       treasury: undefined,
       donation: undefined,
+      subTransactions: undefined,
     },
   },
   {
@@ -651,6 +657,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       proposalProcedures: undefined,
       treasury: undefined,
       donation: undefined,
+      subTransactions: undefined,
     },
   },
   {
@@ -745,6 +752,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       proposalProcedures: undefined,
       treasury: undefined,
       donation: undefined,
+      subTransactions: undefined,
     },
   },
   {
@@ -823,6 +831,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       proposalProcedures: undefined,
       treasury: undefined,
       donation: undefined,
+      subTransactions: undefined,
     },
   },
   {
@@ -909,6 +918,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       } as CddlNonEmptyOrderedSet<ProposalProcedure>,
       treasury: undefined,
       donation: undefined,
+      subTransactions: undefined,
     },
   },
   {
@@ -1116,6 +1126,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       proposalProcedures: undefined,
       treasury: undefined,
       donation: undefined,
+      subTransactions: undefined,
     },
   },
   {
@@ -1173,6 +1184,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       proposalProcedures: undefined,
       treasury: undefined,
       donation: undefined,
+      subTransactions: undefined,
     },
   },
 ]
@@ -1237,6 +1249,7 @@ export const TransformTransactionTestCases: TransformTransactionBodyTestCase[] =
         proposalProcedures: undefined,
         treasury: undefined,
         donation: undefined,
+        subTransactions: undefined,
       },
     },
     {
@@ -1289,6 +1302,7 @@ export const TransformTransactionTestCases: TransformTransactionBodyTestCase[] =
         proposalProcedures: undefined,
         treasury: undefined,
         donation: undefined,
+        subTransactions: undefined,
       },
     },
     {
@@ -1344,6 +1358,7 @@ export const TransformTransactionTestCases: TransformTransactionBodyTestCase[] =
         proposalProcedures: undefined,
         treasury: undefined,
         donation: undefined,
+        subTransactions: undefined,
       },
     },
     {
@@ -1466,6 +1481,7 @@ export const TransformTransactionTestCases: TransformTransactionBodyTestCase[] =
         proposalProcedures: undefined,
         treasury: undefined,
         donation: undefined,
+        subTransactions: undefined,
       },
     },
   ]
@@ -1526,6 +1542,7 @@ export const ValidTransactionTestCases: ValidTransactionTestCase[] = [
         proposalProcedures: undefined,
         treasury: undefined,
         donation: undefined,
+        subTransactions: undefined,
       },
       witnessSet: new Map([
         [
@@ -1603,6 +1620,7 @@ export const ValidTransactionTestCases: ValidTransactionTestCase[] = [
         proposalProcedures: undefined,
         treasury: undefined,
         donation: undefined,
+        subTransactions: undefined,
       },
       witnessSet: new Map([
         [
@@ -1751,6 +1769,7 @@ export const ValidTransactionTestCases: ValidTransactionTestCase[] = [
         proposalProcedures: undefined,
         treasury: undefined,
         donation: undefined,
+        subTransactions: undefined,
       },
       witnessSet: new Map([
         [
@@ -1939,6 +1958,7 @@ export const ValidTransactionTestCases: ValidTransactionTestCase[] = [
         proposalProcedures: undefined,
         treasury: undefined,
         donation: undefined,
+        subTransactions: undefined,
       },
       witnessSet: {},
       scriptValidity: true,

@@ -104,6 +104,12 @@ export enum ParseErrorReason {
 
   INVALID_DONATION = 'Invalid donation',
 
+  INVALID_SUB_TRANSACTIONS = 'Invalid sub-transactions',
+  INVALID_SUB_TX_CBOR = 'Invalid sub-transaction CBOR',
+  INVALID_SUB_TX_BODY_CBOR = 'Invalid sub-transaction body CBOR',
+  INVALID_SUB_TX_BODY_UNKNOWN_ITEMS = 'Sub-transaction body contains unknown items',
+  INVALID_SUB_TX_BODY_TOP_LEVEL_ONLY_ITEMS = 'Sub-transaction body contains items allowed only in a top-level transaction body (fee, collateral inputs, collateral return output, total collateral or sub-transactions)',
+
   INVALID_TX_CBOR = 'Invalid transaction CBOR',
   INVALID_TX_BODY_CBOR = 'Invalid transaction body CBOR',
   INVALID_TX_BODY_UNKNOWN_ITEMS = 'Transaction body contains unknown items',
