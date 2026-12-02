@@ -24,8 +24,11 @@ export enum ValidationErrorReason {
   POOL_REGISTRATION_CERTIFICATE_WITH_VOTING_PROCEDURES = 'If a transaction contains a pool registration certificate, then it must not contain voting procedures',
   POOL_REGISTRATION_CERTIFICATE_WITH_TREASURY = 'If a transaction contains a pool registration certificate, then it must not contain treasury value entry',
   POOL_REGISTRATION_CERTIFICATE_WITH_DONATION = 'If a transaction contains a pool registration certificate, then it must not contain treasury donation entry',
+  POOL_REGISTRATION_CERTIFICATE_WITH_SUB_TRANSACTIONS = 'If a transaction contains a pool registration certificate, then it must not contain sub-transactions',
   TOO_MANY_VOTERS_IN_VOTING_PROCEDURES = 'Only a single voter is allowed in voting procedures',
   INVALID_NUMBER_OF_VOTING_PROCEDURES = 'There must be exactly one voting procedure per voter',
+  SUB_TRANSACTION_BODY_CBOR_IS_NOT_CANONICAL = 'Sub-transaction body CBOR is not canonical',
+  SUB_TRANSACTION_HEADER_CBOR_IS_NOT_CANONICAL = 'Sub-transaction array header CBOR is not canonical',
 
   // Fixable validation errors
   CBOR_IS_NOT_CANONICAL = 'CBOR is not canonical',
@@ -36,6 +39,7 @@ export enum ValidationErrorReason {
   COLLATERAL_RETURN_MUST_NOT_CONTAIN_DATUM = 'Collateral return must not contain datum',
   COLLATERAL_RETURN_MUST_NOT_CONTAIN_REFERENCE_SCRIPT = 'Collateral return must not contain reference script',
   TX_INCONSISTENT_SET_TAGS = 'Inconsistent set tags 258 across the transaction body',
+  SUB_TRANSACTIONS_MUST_NOT_HAVE_SET_TAG = 'Sub-transactions must not have the set tag 258: hardware wallets serialize them as a plain array, as the ledger and cardano-cli do',
 }
 
 const FIXABLE = true
@@ -83,8 +87,13 @@ const validationErrorFixability: Record<ValidationErrorReason, boolean> = {
     UNFIXABLE,
   [ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_DONATION]:
     UNFIXABLE,
+  [ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_SUB_TRANSACTIONS]:
+    UNFIXABLE,
   [ValidationErrorReason.TOO_MANY_VOTERS_IN_VOTING_PROCEDURES]: UNFIXABLE,
   [ValidationErrorReason.INVALID_NUMBER_OF_VOTING_PROCEDURES]: UNFIXABLE,
+  [ValidationErrorReason.SUB_TRANSACTION_BODY_CBOR_IS_NOT_CANONICAL]: UNFIXABLE,
+  [ValidationErrorReason.SUB_TRANSACTION_HEADER_CBOR_IS_NOT_CANONICAL]:
+    UNFIXABLE,
 
   // fixable
   [ValidationErrorReason.CBOR_IS_NOT_CANONICAL]: FIXABLE,
@@ -99,6 +108,7 @@ const validationErrorFixability: Record<ValidationErrorReason, boolean> = {
   [ValidationErrorReason.COLLATERAL_RETURN_MUST_NOT_CONTAIN_REFERENCE_SCRIPT]:
     FIXABLE,
   [ValidationErrorReason.TX_INCONSISTENT_SET_TAGS]: FIXABLE,
+  [ValidationErrorReason.SUB_TRANSACTIONS_MUST_NOT_HAVE_SET_TAG]: FIXABLE,
 }
 
 export type ValidationError = {

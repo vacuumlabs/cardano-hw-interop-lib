@@ -1,6 +1,11 @@
 import {expect} from 'chai'
 
-import {ParseError, ParseErrorReason} from '../../src/errors'
+import {
+  err,
+  ParseError,
+  ParseErrorReason,
+  ValidationErrorReason,
+} from '../../src/errors'
 import {
   decodeSubTx,
   decodeSubTxBody,
@@ -12,7 +17,13 @@ import {
   encodeSubTxWitnessSet,
   encodeTx,
   encodeTxBody,
+  transformSubTx,
+  transformTx,
+  transformTxBody,
+  validateSubTx,
+  validateTx,
 } from '../../src/index'
+import {validateTxCommon} from '../../src/txValidators'
 import {blake2b256} from '../../src/utils'
 import {
   txWithSubTxAuxiliaryDataCbor,
@@ -26,6 +37,7 @@ import {
   unwitnessedSubTxId,
   witnessedSubTxCbor,
 } from './__fixtures__/subTransactions'
+import {ValidTransactionBodyTestCases} from './__fixtures__/transactionBodies'
 
 const fromHex = (hex: string) => Buffer.from(hex, 'hex')
 
@@ -203,6 +215,165 @@ describe('Sub-transactions', () => {
       expect(() => decodeTx(fromHex(txWithSubTxDirectDepositsCbor))).to.throw(
         ParseError,
         ParseErrorReason.INVALID_SUB_TX_BODY_UNKNOWN_ITEMS,
+      )
+    })
+  })
+
+  describe('Validate and transform', () => {
+    const TX_ID =
+      'ba638246bd9be05aa46e865320c354efea75cf5796e88b763faaa30c9fbb78de'
+    const txWithSubTx = (subTxsHex: string) =>
+      `83a4${SUB_TX_BODY_INPUTS}018002182a17${subTxsHex}a0f6`
+
+    it('cardano-cli transactions and sub-transactions are valid', () => {
+      for (const cbor of [
+        txWithSubTxCbor,
+        txWithThreeSubTxsCbor,
+        txWithSubTxAuxiliaryDataCbor,
+        txWithSubTxMintCbor,
+      ]) {
+        expect(validateTx(fromHex(cbor))).to.deep.equal([])
+      }
+      for (const cbor of [unwitnessedSubTxCbor, witnessedSubTxCbor]) {
+        expect(validateSubTx(fromHex(cbor))).to.deep.equal([])
+      }
+    })
+
+    it('Sub-transaction body follows the transaction body rules', () => {
+      // sub-transaction body with empty withdrawals
+      const cbor = txWithSubTx(`8183a3${SUB_TX_BODY_INPUTS}018005a0a0f6`)
+      // the sub-transaction is signed, so the error is not fixable
+      expect(validateTx(fromHex(cbor))).to.deep.equal([
+        {
+          ...err(
+            ValidationErrorReason.OPTIONAL_EMPTY_LISTS_AND_MAPS_MUST_NOT_BE_INCLUDED,
+            'transaction_body.sub_transactions[0].body.withdrawals',
+          ),
+          fixable: false,
+        },
+      ])
+      // and the transformation does not change the sub-transaction
+      const tx = decodeTx(fromHex(cbor))
+      const transformed = transformTxBody(tx.body, tx.auxiliaryData)
+      expect(encodeTx({...tx, body: transformed}).toString('hex')).to.equal(
+        cbor,
+      )
+    })
+
+    it('Set tags are consistent in each body separately', () => {
+      // tags in the sub-transaction inputs, not in its reference inputs
+      const subTxBody = `a300d9010281825820${TX_ID}0001801281825820${TX_ID}01`
+      const cbor = txWithSubTx(`8183${subTxBody}a0f6`)
+      expect(validateTx(fromHex(cbor))).to.deep.equal([
+        {
+          ...err(
+            ValidationErrorReason.TX_INCONSISTENT_SET_TAGS,
+            'transaction_body.sub_transactions[0].body',
+          ),
+          fixable: false,
+        },
+      ])
+      const tx = decodeTx(fromHex(cbor))
+      const transformed = transformTxBody(tx.body, tx.auxiliaryData)
+      expect(encodeTx({...tx, body: transformed}).toString('hex')).to.equal(
+        cbor,
+      )
+    })
+
+    it('Sub-transaction body must be canonical', () => {
+      // outputs of the sub-transaction body as an indefinite-length array
+      const cbor = txWithSubTx(`8183a2${SUB_TX_BODY_INPUTS}019fffa0f6`)
+      expect(validateTx(fromHex(cbor))).to.deep.equal([
+        err(
+          ValidationErrorReason.SUB_TRANSACTION_BODY_CBOR_IS_NOT_CANONICAL,
+          'transaction_body.sub_transactions[0].body',
+        ),
+      ])
+    })
+
+    it('Sub-transaction witness set is kept as it is', () => {
+      // plutus data with an indefinite-length list, as cardano-cli encodes it
+      const witnessSetHex = 'a104d9010281d8799f01ff'
+      const cbor = txWithSubTx(`8183${SUB_TX_BODY_HEX}${witnessSetHex}f6`)
+      expect(validateTx(fromHex(cbor))).to.deep.equal([])
+      const tx = decodeTx(fromHex(cbor))
+      expect(encodeTx(transformTx(tx)).toString('hex')).to.equal(cbor)
+      expect(
+        encodeSubTxWitnessSet(tx.body.subTransactions!.items[0]).toString(
+          'hex',
+        ),
+      ).to.equal(witnessSetHex)
+    })
+
+    it('Non-canonical transaction with canonical sub-transactions', () => {
+      // outputs of the transaction as an indefinite-length array
+      const cbor = `83a4${SUB_TX_BODY_INPUTS}019fff02182a178183${SUB_TX_BODY_HEX}a0f6a0f6`
+      expect(validateTx(fromHex(cbor))).to.deep.equal([
+        err(ValidationErrorReason.CBOR_IS_NOT_CANONICAL, 'transaction'),
+      ])
+      expect(
+        encodeTx(transformTx(decodeTx(fromHex(cbor)))).toString('hex'),
+      ).to.equal(txWithSubTx(`8183${SUB_TX_BODY_HEX}a0f6`))
+    })
+
+    it('Sub-transactions must not have the set tag', () => {
+      const cbor = txWithSubTx(`d901028183${SUB_TX_BODY_HEX}a0f6`)
+      expect(validateTx(fromHex(cbor))).to.deep.equal([
+        err(
+          ValidationErrorReason.SUB_TRANSACTIONS_MUST_NOT_HAVE_SET_TAG,
+          'transaction_body.sub_transactions',
+        ),
+      ])
+      const tx = decodeTx(fromHex(cbor))
+      expect(encodeTx(transformTx(tx)).toString('hex')).to.equal(
+        txWithSubTx(`8183${SUB_TX_BODY_HEX}a0f6`),
+      )
+    })
+
+    it('Pool registration with sub-transactions', () => {
+      const poolRegistrationCase = ValidTransactionBodyTestCases.find(
+        ({testName}) => testName === 'Tx body with certificates',
+      )!
+      const {subTransactions} = decodeTx(fromHex(txWithSubTxCbor)).body
+      const cbor = fromHex(poolRegistrationCase.cbor)
+      const errors = validateTxCommon(cbor, cbor, {
+        ...poolRegistrationCase.txBody,
+        subTransactions,
+      })
+      expect(errors).to.deep.include(
+        err(
+          ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_SUB_TRANSACTIONS,
+          'transaction_body.sub_transactions',
+        ),
+      )
+    })
+
+    it('Sub-transaction alone', () => {
+      const cbor = `83a3${SUB_TX_BODY_INPUTS}018005a0a0f6`
+      expect(validateSubTx(fromHex(cbor))).to.deep.equal([
+        err(
+          ValidationErrorReason.OPTIONAL_EMPTY_LISTS_AND_MAPS_MUST_NOT_BE_INCLUDED,
+          'transaction_body.withdrawals',
+        ),
+      ])
+      const transformed = transformSubTx(decodeSubTx(fromHex(cbor)))
+      expect(encodeSubTx(transformed).toString('hex')).to.equal(
+        `83${SUB_TX_BODY_HEX}a0f6`,
+      )
+    })
+
+    it('Only a sub-transaction alone needs the cost models', () => {
+      const subTxBody = `a3${SUB_TX_BODY_INPUTS}01800b5820${TX_ID}`
+      // a sub-transaction in a transaction keeps its script data hash
+      const cbor = txWithSubTx(`8183${subTxBody}a0f6`)
+      expect(
+        encodeTx(transformTx(decodeTx(fromHex(cbor)))).toString('hex'),
+      ).to.equal(cbor)
+      expect(() =>
+        transformSubTx(decodeSubTx(fromHex(`83${subTxBody}a0f6`))),
+      ).to.throw(
+        ParseError,
+        ParseErrorReason.MISSING_COST_MODELS_FOR_SCRIPT_DATA_HASH,
       )
     })
   })

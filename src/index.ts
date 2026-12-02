@@ -163,11 +163,30 @@ export const validateTx = (txCbor: Buffer): ValidationError[] => {
 }
 
 /**
+ * Takes a Buffer of CBOR encoded sub-transaction (CIP-118) and validates it
+ * like `validateTx` validates a transaction, returns an array of found
+ * validation errors.
+ *
+ * Assumes that subTxCbor is a valid CBOR. If not, this function might throw an error.
+ *
+ * @param {Buffer} subTxCbor The CBOR encoded sub-transaction
+ * @returns Found validation errors
+ */
+export const validateSubTx = (subTxCbor: Buffer): ValidationError[] => {
+  const subTx = decodeSubTx(subTxCbor)
+  const canonicalSubTxCbor = encodeSubTx(subTx)
+  return validateTxCommon(subTxCbor, canonicalSubTxCbor, subTx.body)
+}
+
+/**
  * Takes a transaction body and applies transformations on it to fix fixable
  * validation errors. The result of the transformation is equivalent to the
  * input, but the size of the serialized transaction body might decrease
  * (or even increase in some very rare cases).
  * Returns a new transformed transaction body.
+ *
+ * The sub-transactions (CIP-118) stay as they were signed, only their set tag
+ * is removed.
  *
  * @param {TransactionBody} txBody
  * @returns Transformed transaction body
@@ -206,3 +225,17 @@ export const transformTxBody = transformers.transformTxBody
  * @returns Transformed transaction
  */
 export const transformTx = transformers.transformTx
+
+/**
+ * Takes a sub-transaction (CIP-118) and applies the transformations of
+ * `transformTx` on it. Returns a new transformed sub-transaction.
+ *
+ * Any change of the sub-transaction body changes the sub-transaction ID, so
+ * the transformation invalidates the key witnesses of the sub-transaction.
+ *
+ * @param {SubTransaction} subTx
+ * @param {CostModels} [costModels] See `transformTx`
+ * @param {CostModelLanguageName[]} [usedCostModelLanguages] See `transformTx`
+ * @returns Transformed sub-transaction
+ */
+export const transformSubTx = transformers.transformSubTx
