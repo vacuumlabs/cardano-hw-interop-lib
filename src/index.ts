@@ -4,12 +4,18 @@ import * as serializers from './txSerializers'
 import * as transformers from './txTransformers'
 import {validateTxCommon} from './txValidators'
 import type {
+  RequiredTopLevelGuard,
   SubTransaction,
   SubTransactionBody,
   Transaction,
   TransactionBody,
 } from './types'
-import {subTxPartsCbor, txBodyCbor, withOriginalSubTxCbor} from './originalCbor'
+import {
+  subTxPartsCbor,
+  txBodyCbor,
+  withOriginalDatumCbor,
+  withOriginalSubTxCbor,
+} from './originalCbor'
 import {decodeCbor, encodeToCbor} from './utils'
 
 export type {ValidationError} from './errors'
@@ -69,7 +75,10 @@ export const encodeTx = (tx: Transaction): Buffer =>
  * @returns Decoded SubTransactionBody object
  */
 export const decodeSubTxBody = (subTxBodyCbor: Buffer): SubTransactionBody =>
-  parsers.parseSubTxBody(decodeCbor(subTxBodyCbor))
+  withOriginalDatumCbor(
+    parsers.parseSubTxBody(decodeCbor(subTxBodyCbor)),
+    subTxBodyCbor,
+  )
 
 /**
  * Takes a Buffer of CBOR encoded sub-transaction (CIP-118) and decodes it
@@ -79,8 +88,13 @@ export const decodeSubTxBody = (subTxBodyCbor: Buffer): SubTransactionBody =>
  * @param {Buffer} subTxCbor The CBOR encoded input
  * @returns Decoded SubTransaction object
  */
-export const decodeSubTx = (subTxCbor: Buffer): SubTransaction =>
-  parsers.parseSubTx(decodeCbor(subTxCbor))
+export const decodeSubTx = (subTxCbor: Buffer): SubTransaction => {
+  const subTx = parsers.parseSubTx(decodeCbor(subTxCbor))
+  return {
+    ...subTx,
+    body: withOriginalDatumCbor(subTx.body, subTxPartsCbor(subTxCbor)[0]),
+  }
+}
 
 /**
  * Takes a sub-transaction body and encodes it back to its CBOR representation.
@@ -130,6 +144,21 @@ export const encodeSubTxAuxiliaryData = (
   return subTx.originalCbor
     ? subTxPartsCbor(subTx.originalCbor)[2]
     : encodeToCbor(subTx.auxiliaryData)
+}
+
+/**
+ * Encodes the datum of a required top-level guard, or returns null if the
+ * guard has none (`nil`). For a decoded guard, these are the original bytes,
+ * which the sub-transaction body includes as they are.
+ *
+ * @param {RequiredTopLevelGuard} guard
+ * @returns Buffer containing the CBOR encoded datum, or null
+ */
+export const encodeRequiredTopLevelGuardDatum = (
+  guard: RequiredTopLevelGuard,
+): Buffer | null => {
+  if (guard.datum === null) return null
+  return guard.originalDatumCbor ?? encodeToCbor(guard.datum)
 }
 
 /**

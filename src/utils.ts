@@ -110,6 +110,7 @@ export enum TransactionBodyKeys {
   TREASURY = 21,
   DONATION = 22,
   SUB_TRANSACTIONS = 23,
+  REQUIRED_TOP_LEVEL_GUARDS = 24,
 }
 
 // The transaction body keys that a sub-transaction body must not have (CIP-118)
@@ -119,6 +120,11 @@ export const TOP_LEVEL_ONLY_TRANSACTION_BODY_KEYS: number[] = [
   TransactionBodyKeys.COLLATERAL_RETURN_OUTPUT,
   TransactionBodyKeys.TOTAL_COLLATERAL,
   TransactionBodyKeys.SUB_TRANSACTIONS,
+]
+
+// The sub-transaction body keys that a transaction body must not have
+export const SUB_TRANSACTION_ONLY_BODY_KEYS: number[] = [
+  TransactionBodyKeys.REQUIRED_TOP_LEVEL_GUARDS,
 ]
 
 // The update (key 6) was removed in Conway, so a sub-transaction body has no update either

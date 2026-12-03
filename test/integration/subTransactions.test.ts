@@ -14,6 +14,7 @@ import {
   encodeSubTx,
   encodeSubTxAuxiliaryData,
   encodeSubTxBody,
+  encodeRequiredTopLevelGuardDatum,
   encodeSubTxWitnessSet,
   encodeTx,
   encodeTxBody,
@@ -122,6 +123,25 @@ describe('Sub-transactions', () => {
       expect(
         encodeSubTxAuxiliaryData(tx.body.subTransactions!.items[0]),
       ).to.equal(null)
+    })
+
+    it('Datum of a required top-level guard', () => {
+      // Constr 0 [2^32, h'01020304', 2^64 with the tag 2], with an
+      // indefinite-length list as cardano-cli encodes it
+      const datumHex =
+        'd8799f1b00000001000000004401020304c249010000000000000000ff'
+      const guardKeyHash =
+        'fea6646c67fb467f8a5425e9c752e1e262b0420ba4b638f39514049a'
+      const scriptHash =
+        '0241f2d196f52a92fbd2183d03b370c30b6960cfdeae364ffabac889'
+      const bodyHex = `a3${SUB_TX_BODY_INPUTS}01801818a28200581c${guardKeyHash}${datumHex}8201581c${scriptHash}f6`
+      const body = decodeSubTxBody(fromHex(bodyHex))
+      const guards = body.requiredTopLevelGuards!
+      expect(
+        encodeRequiredTopLevelGuardDatum(guards[0])?.toString('hex'),
+      ).to.equal(datumHex)
+      expect(encodeRequiredTopLevelGuardDatum(guards[1])).to.equal(null)
+      expect(encodeSubTxBody(body).toString('hex')).to.equal(bodyHex)
     })
 
     it('Sub-transaction body', () => {
@@ -289,6 +309,18 @@ describe('Sub-transactions', () => {
           'transaction_body.sub_transactions[0].body',
         ),
       ])
+    })
+
+    it('Datum of a required top-level guard is kept as it is', () => {
+      // plutus data with an indefinite-length list, as cardano-cli encodes it
+      const guardHex = `1818a18200581c${'fe'.repeat(28)}d8799f01ff`
+      const subTxBody = `a3${SUB_TX_BODY_INPUTS}0180${guardHex}`
+      expect(validateSubTx(fromHex(`83${subTxBody}a0f6`))).to.deep.equal([])
+      const cbor = txWithSubTx(`8183${subTxBody}a0f6`)
+      expect(validateTx(fromHex(cbor))).to.deep.equal([])
+      expect(
+        encodeTx(transformTx(decodeTx(fromHex(cbor)))).toString('hex'),
+      ).to.equal(cbor)
     })
 
     it('Sub-transaction witness set is kept as it is', () => {

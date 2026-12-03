@@ -1,6 +1,6 @@
 import {decodeFirstSync} from 'cbor'
 
-import type {SubTransaction, TransactionBody} from './types'
+import type {SubTransaction, SubTransactionBody, TransactionBody} from './types'
 import {TransactionBodyKeys} from './utils'
 
 const MAJOR_TYPE_MAP = 5
@@ -83,6 +83,36 @@ const slice = (cbor: Buffer, {start, end}: Range): Buffer =>
 export const txBodyCbor = (txCbor: Buffer): Buffer =>
   slice(txCbor, containerItems(txCbor, 0)[0])
 
+// The original CBOR of the datum of each required top-level guard: a hardware
+// wallet sends the datum as it is.
+export const withOriginalDatumCbor = (
+  subTxBody: SubTransactionBody,
+  bodyCbor: Buffer,
+): SubTransactionBody => {
+  const guards = mapValue(
+    bodyCbor,
+    0,
+    TransactionBodyKeys.REQUIRED_TOP_LEVEL_GUARDS,
+  )
+  if (subTxBody.requiredTopLevelGuards === undefined || guards === undefined) {
+    return subTxBody
+  }
+  const items = containerItems(bodyCbor, guards.start)
+  return {
+    ...subTxBody,
+    requiredTopLevelGuards: subTxBody.requiredTopLevelGuards.map(
+      (guard, i) => ({
+        ...guard,
+        originalDatumCbor: slice(bodyCbor, items[2 * i + 1]),
+      }),
+    ),
+  }
+}
+
+// the original CBOR of the body, the witness set and the auxiliary data
+export const subTxPartsCbor = (subTxCbor: Buffer): Buffer[] =>
+  containerItems(subTxCbor, 0).map((range) => slice(subTxCbor, range))
+
 // The original CBOR of each sub-transaction in the transaction body: a
 // sub-transaction is signed, so it is encoded as it is.
 export const withOriginalSubTxCbor = (
@@ -102,16 +132,17 @@ export const withOriginalSubTxCbor = (
     ...txBody,
     subTransactions: {
       ...txBody.subTransactions,
-      items: txBody.subTransactions.items.map(
-        (subTx, i): SubTransaction => ({
+      items: txBody.subTransactions.items.map((subTx, i): SubTransaction => {
+        const originalCbor = slice(bodyCbor, items[i])
+        return {
           ...subTx,
-          originalCbor: slice(bodyCbor, items[i]),
-        }),
-      ),
+          body: withOriginalDatumCbor(
+            subTx.body,
+            subTxPartsCbor(originalCbor)[0],
+          ),
+          originalCbor,
+        }
+      }),
     },
   }
 }
-
-// the original CBOR of the body, the witness set and the auxiliary data
-export const subTxPartsCbor = (subTxCbor: Buffer): Buffer[] =>
-  containerItems(subTxCbor, 0).map((range) => slice(subTxCbor, range))

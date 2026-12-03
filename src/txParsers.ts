@@ -55,6 +55,7 @@ import {
   RequiredSigner,
   RequiredSigners,
   RequiredSignersFormat,
+  RequiredTopLevelGuard,
   KeyCredential,
   SubTransaction,
   SubTransactionBody,
@@ -131,6 +132,7 @@ import {
   CborTag,
   encodeToCbor,
   SUB_TRANSACTION_BODY_KEYS,
+  SUB_TRANSACTION_ONLY_BODY_KEYS,
   TOP_LEVEL_ONLY_TRANSACTION_BODY_KEYS,
   TransactionBodyKeys,
   undefinedOnlyAtTheEnd,
@@ -1176,10 +1178,41 @@ export const parseDonation = (unparsed: unknown): Coin => {
   return coin
 }
 
+// required_top_level_guards = {+ credential => plutus_data / nil}
+export const parseRequiredTopLevelGuards = (
+  unparsed: unknown,
+): RequiredTopLevelGuard[] => {
+  const guardsMap = parseMap(
+    unparsed,
+    parseCredential,
+    doNotParse,
+    ParseErrorReason.INVALID_REQUIRED_TOP_LEVEL_GUARDS,
+  )
+  validate(
+    guardsMap.size > 0,
+    ParseErrorReason.INVALID_REQUIRED_TOP_LEVEL_GUARDS,
+  )
+  const guards = Array.from(guardsMap).map(([credential, datum]) => ({
+    credential,
+    datum,
+  }))
+  // the map keys are arrays, so the CBOR decoder does not reject duplicates
+  const encodedCredentials = new Set(
+    guards.map(({credential}) =>
+      encodeToCbor(serializeCredential(credential)).toString('hex'),
+    ),
+  )
+  validate(
+    encodedCredentials.size === guards.length,
+    ParseErrorReason.INVALID_REQUIRED_TOP_LEVEL_GUARDS,
+  )
+  return guards
+}
+
 // The fields that a sub-transaction body and a transaction body share
 const parseSubTxBodyFields = (
   unparsedTxBody: Map<number, unknown>,
-): SubTransactionBody => ({
+): Omit<SubTransactionBody, 'requiredTopLevelGuards'> => ({
   inputs: parseInputs(unparsedTxBody.get(TransactionBodyKeys.INPUTS)),
   outputs: parseOutputs(unparsedTxBody.get(TransactionBodyKeys.OUTPUTS)),
   ttl: parseOptional(unparsedTxBody.get(TransactionBodyKeys.TTL), parseTtl),
@@ -1251,7 +1284,13 @@ export const parseSubTxBody = (unparsedTxBody: unknown): SubTransactionBody => {
     ParseErrorReason.INVALID_SUB_TX_BODY_UNKNOWN_ITEMS,
   )
 
-  return parseSubTxBodyFields(unparsedTxBody)
+  return {
+    ...parseSubTxBodyFields(unparsedTxBody),
+    requiredTopLevelGuards: parseOptional(
+      unparsedTxBody.get(TransactionBodyKeys.REQUIRED_TOP_LEVEL_GUARDS),
+      parseRequiredTopLevelGuards,
+    ),
+  }
 }
 
 // sub_transaction = [sub_transaction_body, transaction_witness_set, auxiliary_data / nil]
@@ -1285,6 +1324,12 @@ export const parseTxBody = (unparsedTxBody: unknown): TransactionBody => {
       Object.values(TransactionBodyKeys).includes(key),
     ),
     ParseErrorReason.INVALID_TX_BODY_UNKNOWN_ITEMS,
+  )
+  validate(
+    Array.from(unparsedTxBody.keys()).every(
+      (key) => !SUB_TRANSACTION_ONLY_BODY_KEYS.includes(key),
+    ),
+    ParseErrorReason.INVALID_TX_BODY_SUB_TX_ONLY_ITEMS,
   )
 
   return {

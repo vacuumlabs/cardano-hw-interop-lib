@@ -7,6 +7,7 @@ import type {
   Mint,
   Multiasset,
   RequiredSigners,
+  RequiredTopLevelGuard,
   SubTransaction,
   SubTransactionBody,
   TransactionBody,
@@ -346,6 +347,16 @@ function* validateRequiredSigners(
   )
 }
 
+function* validateRequiredTopLevelGuards(
+  guards: RequiredTopLevelGuard[],
+): ValidatorReturnType {
+  yield* validateListConstraints(
+    guards,
+    'transaction_body.required_top_level_guards',
+    false,
+  )
+}
+
 function* validateReferenceInputs(
   referenceInputs: CddlNonEmptySet<TransactionInput>,
 ): ValidatorReturnType {
@@ -578,6 +589,14 @@ function* validatePoolRegistrationTransaction(
   )
 
   yield* validate(
+    txBody.requiredTopLevelGuards === undefined,
+    err(
+      ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_REQUIRED_TOP_LEVEL_GUARDS,
+      'transaction_body.required_top_level_guards',
+    ),
+  )
+
+  yield* validate(
     txBody.subTransactions === undefined,
     err(
       ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_SUB_TRANSACTIONS,
@@ -648,6 +667,10 @@ function* validateTxBody(txBody: AnyTransactionBody): ValidatorReturnType {
   yield* validateOptional(
     txBody.donation,
     bind(validateUint64, 'transaction_body.donation'),
+  )
+  yield* validateOptional(
+    txBody.requiredTopLevelGuards,
+    validateRequiredTopLevelGuards,
   )
 
   // extra checks for transactions containing stake pool registration certificates

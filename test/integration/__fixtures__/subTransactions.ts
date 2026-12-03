@@ -112,6 +112,7 @@ export const unwitnessedSubTx: SubTransaction = {
     proposalProcedures: undefined,
     treasury: undefined,
     donation: undefined,
+    requiredTopLevelGuards: undefined,
   },
   witnessSet: {},
   auxiliaryData: null,

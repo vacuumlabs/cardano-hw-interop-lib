@@ -499,6 +499,12 @@ export type ProposalProcedure = {
   anchor: Anchor
 }
 
+export type RequiredTopLevelGuard = {
+  credential: Credential
+  datum: Unparsed | null // plutus_data, or nil
+  originalDatumCbor?: Buffer
+}
+
 // Transaction body
 export type TransactionBody = {
   inputs: CddlSet<TransactionInput>
@@ -526,7 +532,8 @@ export type TransactionBody = {
 }
 
 // Sub-transaction body (CIP-118): a transaction body without the fee,
-// the update, the collateral fields and sub-transactions
+// the update, the collateral fields and sub-transactions, with the required
+// top-level guards
 export type SubTransactionBody = Omit<
   TransactionBody,
   | 'fee'
@@ -535,7 +542,9 @@ export type SubTransactionBody = Omit<
   | 'collateralReturnOutput'
   | 'totalCollateral'
   | 'subTransactions'
->
+> & {
+  requiredTopLevelGuards?: RequiredTopLevelGuard[]
+}
 
 // Sub-transaction (CIP-118), in a transaction body or alone in a file
 export type SubTransaction = {

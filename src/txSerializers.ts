@@ -39,6 +39,7 @@ import {
   CredentialType,
   RequiredSigners,
   RequiredSignersFormat,
+  RequiredTopLevelGuard,
   SubTransaction,
   SubTransactionBody,
 } from './types'
@@ -362,9 +363,17 @@ export const serializeProposalProcedure = (procedure: ProposalProcedure) => [
   serializeAnchor(procedure.anchor),
 ]
 
+const serializeRequiredTopLevelGuards = (guards: RequiredTopLevelGuard[]) =>
+  new Map(
+    guards.map(({credential, datum, originalDatumCbor}) => [
+      serializeCredential(credential),
+      originalDatumCbor ? new RawCbor(originalDatumCbor) : datum,
+    ]),
+  )
+
 // The fields that a sub-transaction body and a transaction body share
 const serializeSubTxBodyFields = (
-  txBody: SubTransactionBody,
+  txBody: Omit<SubTransactionBody, 'requiredTopLevelGuards'>,
 ): [TransactionBodyKeys, unknown][] => [
   [
     TransactionBodyKeys.INPUTS,
@@ -413,7 +422,14 @@ const serializeSubTxBodyFields = (
 ]
 
 export const serializeSubTxBody = (txBody: SubTransactionBody) =>
-  filteredMap<TransactionBodyKeys, unknown>(serializeSubTxBodyFields(txBody))
+  filteredMap<TransactionBodyKeys, unknown>([
+    ...serializeSubTxBodyFields(txBody),
+    [
+      TransactionBodyKeys.REQUIRED_TOP_LEVEL_GUARDS,
+      txBody.requiredTopLevelGuards &&
+        serializeRequiredTopLevelGuards(txBody.requiredTopLevelGuards),
+    ],
+  ])
 
 export const serializeSubTx = (subTx: SubTransaction) =>
   subTx.originalCbor

@@ -110,9 +110,12 @@ export enum ParseErrorReason {
   INVALID_SUB_TX_BODY_UNKNOWN_ITEMS = 'Sub-transaction body contains unknown items',
   INVALID_SUB_TX_BODY_TOP_LEVEL_ONLY_ITEMS = 'Sub-transaction body contains items allowed only in a top-level transaction body (fee, collateral inputs, collateral return output, total collateral or sub-transactions)',
 
+  INVALID_REQUIRED_TOP_LEVEL_GUARDS = 'Invalid required top-level guards',
+
   INVALID_TX_CBOR = 'Invalid transaction CBOR',
   INVALID_TX_BODY_CBOR = 'Invalid transaction body CBOR',
   INVALID_TX_BODY_UNKNOWN_ITEMS = 'Transaction body contains unknown items',
+  INVALID_TX_BODY_SUB_TX_ONLY_ITEMS = 'Transaction body contains items allowed only in a sub-transaction body (required top-level guards)',
 }
 
 export class ParseError extends Error {
