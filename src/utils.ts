@@ -34,6 +34,15 @@ export const decodeCbor = (buffer: Buffer) =>
 
 export const encodeToCbor = (x: unknown) => cbor.encodeOne(x, {canonical: true})
 
+// CBOR bytes that are encoded as they are
+export class RawCbor {
+  public constructor(public readonly bytes: Buffer) {}
+
+  public encodeCBOR(encoder: cbor.Encoder): boolean {
+    return encoder.push(this.bytes)
+  }
+}
+
 export const bind =
   <A, R, T extends unknown[]>(
     fn: (x: A, ...args: T) => R,
@@ -100,7 +109,33 @@ export enum TransactionBodyKeys {
   PROPOSAL_PROCEDURES = 20,
   TREASURY = 21,
   DONATION = 22,
+  SUB_TRANSACTIONS = 23,
+  REQUIRED_TOP_LEVEL_GUARDS = 24,
 }
+
+// The transaction body keys that a sub-transaction body must not have (CIP-118)
+export const TOP_LEVEL_ONLY_TRANSACTION_BODY_KEYS: number[] = [
+  TransactionBodyKeys.FEE,
+  TransactionBodyKeys.COLLATERAL_INPUTS,
+  TransactionBodyKeys.COLLATERAL_RETURN_OUTPUT,
+  TransactionBodyKeys.TOTAL_COLLATERAL,
+  TransactionBodyKeys.SUB_TRANSACTIONS,
+]
+
+// The sub-transaction body keys that a transaction body must not have
+export const SUB_TRANSACTION_ONLY_BODY_KEYS: number[] = [
+  TransactionBodyKeys.REQUIRED_TOP_LEVEL_GUARDS,
+]
+
+// The update (key 6) was removed in Conway, so a sub-transaction body has no update either
+export const SUB_TRANSACTION_BODY_KEYS: number[] = Object.values(
+  TransactionBodyKeys,
+).filter(
+  (key): key is number =>
+    typeof key === 'number' &&
+    key !== TransactionBodyKeys.UPDATE &&
+    !TOP_LEVEL_ONLY_TRANSACTION_BODY_KEYS.includes(key),
+)
 
 export const blake2b256 = (data: unknown): FixLenBuffer<32> =>
   Buffer.from(blake2b(32).update(data).digest()) as FixLenBuffer<32>

@@ -4,6 +4,7 @@ import {
   serializeCollateralInput,
   serializeCredential,
   serializeProposalProcedure,
+  serializeSubTxBody,
   identity,
 } from './txSerializers'
 import {ParseErrorReason} from './errors'
@@ -54,7 +55,10 @@ import {
   RequiredSigner,
   RequiredSigners,
   RequiredSignersFormat,
+  RequiredTopLevelGuard,
   KeyCredential,
+  SubTransaction,
+  SubTransactionBody,
   ScriptCredential,
   StakeDelegationCertificate,
   StakeDeregistrationCertificate,
@@ -124,7 +128,12 @@ import {
 } from './types'
 import {
   BabbageTransactionOutputKeys,
+  blake2b256,
   CborTag,
+  encodeToCbor,
+  SUB_TRANSACTION_BODY_KEYS,
+  SUB_TRANSACTION_ONLY_BODY_KEYS,
+  TOP_LEVEL_ONLY_TRANSACTION_BODY_KEYS,
   TransactionBodyKeys,
   undefinedOnlyAtTheEnd,
 } from './utils'
@@ -1169,6 +1178,142 @@ export const parseDonation = (unparsed: unknown): Coin => {
   return coin
 }
 
+// required_top_level_guards = {+ credential => plutus_data / nil}
+export const parseRequiredTopLevelGuards = (
+  unparsed: unknown,
+): RequiredTopLevelGuard[] => {
+  const guardsMap = parseMap(
+    unparsed,
+    parseCredential,
+    doNotParse,
+    ParseErrorReason.INVALID_REQUIRED_TOP_LEVEL_GUARDS,
+  )
+  validate(
+    guardsMap.size > 0,
+    ParseErrorReason.INVALID_REQUIRED_TOP_LEVEL_GUARDS,
+  )
+  const guards = Array.from(guardsMap).map(([credential, datum]) => ({
+    credential,
+    datum,
+  }))
+  // the map keys are arrays, so the CBOR decoder does not reject duplicates
+  const encodedCredentials = new Set(
+    guards.map(({credential}) =>
+      encodeToCbor(serializeCredential(credential)).toString('hex'),
+    ),
+  )
+  validate(
+    encodedCredentials.size === guards.length,
+    ParseErrorReason.INVALID_REQUIRED_TOP_LEVEL_GUARDS,
+  )
+  return guards
+}
+
+// The fields that a sub-transaction body and a transaction body share
+const parseSubTxBodyFields = (
+  unparsedTxBody: Map<number, unknown>,
+): Omit<SubTransactionBody, 'requiredTopLevelGuards'> => ({
+  inputs: parseInputs(unparsedTxBody.get(TransactionBodyKeys.INPUTS)),
+  outputs: parseOutputs(unparsedTxBody.get(TransactionBodyKeys.OUTPUTS)),
+  ttl: parseOptional(unparsedTxBody.get(TransactionBodyKeys.TTL), parseTtl),
+  certificates: parseOptional(
+    unparsedTxBody.get(TransactionBodyKeys.CERTIFICATES),
+    parseCertificates,
+  ),
+  withdrawals: parseOptional(
+    unparsedTxBody.get(TransactionBodyKeys.WITHDRAWALS),
+    parseWithdrawals,
+  ),
+  auxiliaryDataHash: parseOptional(
+    unparsedTxBody.get(TransactionBodyKeys.AUXILIARY_DATA_HASH),
+    parseAuxiliaryDataHash,
+  ),
+  validityIntervalStart: parseOptional(
+    unparsedTxBody.get(TransactionBodyKeys.VALIDITY_INTERVAL_START),
+    parseValidityIntervalStart,
+  ),
+  mint: parseOptional(unparsedTxBody.get(TransactionBodyKeys.MINT), parseMint),
+  scriptDataHash: parseOptional(
+    unparsedTxBody.get(TransactionBodyKeys.SCRIPT_DATA_HASH),
+    parseScriptDataHash,
+  ),
+  requiredSigners: parseOptional(
+    unparsedTxBody.get(TransactionBodyKeys.REQUIRED_SIGNERS),
+    parseRequiredSigners,
+  ),
+  networkId: parseOptional(
+    unparsedTxBody.get(TransactionBodyKeys.NETWORK_ID),
+    parseNetworkId,
+  ),
+  referenceInputs: parseOptional(
+    unparsedTxBody.get(TransactionBodyKeys.REFERENCE_INPUTS),
+    parseReferenceInputs,
+  ),
+  votingProcedures: parseOptional(
+    unparsedTxBody.get(TransactionBodyKeys.VOTING_PROCEDURES),
+    parseVotingProcedures,
+  ),
+  proposalProcedures: parseOptional(
+    unparsedTxBody.get(TransactionBodyKeys.PROPOSAL_PROCEDURES),
+    parseProposalProcedures,
+  ),
+  treasury: parseOptional(
+    unparsedTxBody.get(TransactionBodyKeys.TREASURY),
+    parseTreasury,
+  ),
+  donation: parseOptional(
+    unparsedTxBody.get(TransactionBodyKeys.DONATION),
+    parseDonation,
+  ),
+})
+
+// sub_transaction_body: a transaction body without the fee, the collateral
+// fields and sub-transactions (CIP-118)
+export const parseSubTxBody = (unparsedTxBody: unknown): SubTransactionBody => {
+  validate(
+    isMapWithKeysOfType(unparsedTxBody, isNumber),
+    ParseErrorReason.INVALID_SUB_TX_BODY_CBOR,
+  )
+  const keys = Array.from(unparsedTxBody.keys())
+  validate(
+    keys.every((key) => !TOP_LEVEL_ONLY_TRANSACTION_BODY_KEYS.includes(key)),
+    ParseErrorReason.INVALID_SUB_TX_BODY_TOP_LEVEL_ONLY_ITEMS,
+  )
+  validate(
+    keys.every((key) => SUB_TRANSACTION_BODY_KEYS.includes(key)),
+    ParseErrorReason.INVALID_SUB_TX_BODY_UNKNOWN_ITEMS,
+  )
+
+  return {
+    ...parseSubTxBodyFields(unparsedTxBody),
+    requiredTopLevelGuards: parseOptional(
+      unparsedTxBody.get(TransactionBodyKeys.REQUIRED_TOP_LEVEL_GUARDS),
+      parseRequiredTopLevelGuards,
+    ),
+  }
+}
+
+// sub_transaction = [sub_transaction_body, transaction_witness_set, auxiliary_data / nil]
+export const parseSubTx = (unparsedSubTx: unknown): SubTransaction => {
+  const [body, witnessSet, auxiliaryData] = parseTuple(
+    unparsedSubTx,
+    ParseErrorReason.INVALID_SUB_TX_CBOR,
+    parseSubTxBody,
+    doNotParse,
+    doNotParse,
+  )
+  return {body, witnessSet, auxiliaryData}
+}
+
+export const parseSubTransactions = createParser(
+  parseCddlNonEmptyOrderedSet,
+  parseSubTx,
+  // the ledger rejects sub-transactions with the same ID (body hash)
+  (subTx: SubTransaction) =>
+    blake2b256(encodeToCbor(serializeSubTxBody(subTx.body))),
+  ParseErrorReason.INVALID_SUB_TRANSACTIONS,
+)
+
 export const parseTxBody = (unparsedTxBody: unknown): TransactionBody => {
   validate(
     isMapWithKeysOfType(unparsedTxBody, isNumber),
@@ -1180,48 +1325,20 @@ export const parseTxBody = (unparsedTxBody: unknown): TransactionBody => {
     ),
     ParseErrorReason.INVALID_TX_BODY_UNKNOWN_ITEMS,
   )
+  validate(
+    Array.from(unparsedTxBody.keys()).every(
+      (key) => !SUB_TRANSACTION_ONLY_BODY_KEYS.includes(key),
+    ),
+    ParseErrorReason.INVALID_TX_BODY_SUB_TX_ONLY_ITEMS,
+  )
 
   return {
-    inputs: parseInputs(unparsedTxBody.get(TransactionBodyKeys.INPUTS)),
-    outputs: parseOutputs(unparsedTxBody.get(TransactionBodyKeys.OUTPUTS)),
+    ...parseSubTxBodyFields(unparsedTxBody),
     fee: parseFee(unparsedTxBody.get(TransactionBodyKeys.FEE)),
-    ttl: parseOptional(unparsedTxBody.get(TransactionBodyKeys.TTL), parseTtl),
-    certificates: parseOptional(
-      unparsedTxBody.get(TransactionBodyKeys.CERTIFICATES),
-      parseCertificates,
-    ),
-    withdrawals: parseOptional(
-      unparsedTxBody.get(TransactionBodyKeys.WITHDRAWALS),
-      parseWithdrawals,
-    ),
     update: unparsedTxBody.get(TransactionBodyKeys.UPDATE),
-    auxiliaryDataHash: parseOptional(
-      unparsedTxBody.get(TransactionBodyKeys.AUXILIARY_DATA_HASH),
-      parseAuxiliaryDataHash,
-    ),
-    validityIntervalStart: parseOptional(
-      unparsedTxBody.get(TransactionBodyKeys.VALIDITY_INTERVAL_START),
-      parseValidityIntervalStart,
-    ),
-    mint: parseOptional(
-      unparsedTxBody.get(TransactionBodyKeys.MINT),
-      parseMint,
-    ),
-    scriptDataHash: parseOptional(
-      unparsedTxBody.get(TransactionBodyKeys.SCRIPT_DATA_HASH),
-      parseScriptDataHash,
-    ),
     collateralInputs: parseOptional(
       unparsedTxBody.get(TransactionBodyKeys.COLLATERAL_INPUTS),
       parseCollateralInputs,
-    ),
-    requiredSigners: parseOptional(
-      unparsedTxBody.get(TransactionBodyKeys.REQUIRED_SIGNERS),
-      parseRequiredSigners,
-    ),
-    networkId: parseOptional(
-      unparsedTxBody.get(TransactionBodyKeys.NETWORK_ID),
-      parseNetworkId,
     ),
     collateralReturnOutput: parseOptional(
       unparsedTxBody.get(TransactionBodyKeys.COLLATERAL_RETURN_OUTPUT),
@@ -1231,25 +1348,9 @@ export const parseTxBody = (unparsedTxBody: unknown): TransactionBody => {
       unparsedTxBody.get(TransactionBodyKeys.TOTAL_COLLATERAL),
       parseTotalCollateral,
     ),
-    referenceInputs: parseOptional(
-      unparsedTxBody.get(TransactionBodyKeys.REFERENCE_INPUTS),
-      parseReferenceInputs,
-    ),
-    votingProcedures: parseOptional(
-      unparsedTxBody.get(TransactionBodyKeys.VOTING_PROCEDURES),
-      parseVotingProcedures,
-    ),
-    proposalProcedures: parseOptional(
-      unparsedTxBody.get(TransactionBodyKeys.PROPOSAL_PROCEDURES),
-      parseProposalProcedures,
-    ),
-    treasury: parseOptional(
-      unparsedTxBody.get(TransactionBodyKeys.TREASURY),
-      parseTreasury,
-    ),
-    donation: parseOptional(
-      unparsedTxBody.get(TransactionBodyKeys.DONATION),
-      parseDonation,
+    subTransactions: parseOptional(
+      unparsedTxBody.get(TransactionBodyKeys.SUB_TRANSACTIONS),
+      parseSubTransactions,
     ),
   }
 }
