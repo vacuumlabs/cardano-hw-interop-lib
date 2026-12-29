@@ -672,6 +672,14 @@ function* validatePoolRegistrationTransaction(
       'transaction_body.account_balance_intervals',
     ),
   )
+
+  yield* validate(
+    txBody.startingAccountBalanceIntervals === undefined,
+    err(
+      ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_STARTING_ACCOUNT_BALANCE_INTERVALS,
+      'transaction_body.starting_account_balance_intervals',
+    ),
+  )
 }
 
 /**
@@ -747,6 +755,13 @@ function* validateTxBody(txBody: AnyTransactionBody): ValidatorReturnType {
     bind(
       validateAccountBalanceIntervals,
       'transaction_body.account_balance_intervals',
+    ),
+  )
+  yield* validateOptional(
+    txBody.startingAccountBalanceIntervals,
+    bind(
+      validateAccountBalanceIntervals,
+      'transaction_body.starting_account_balance_intervals',
     ),
   )
 

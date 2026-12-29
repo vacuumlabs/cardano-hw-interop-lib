@@ -99,6 +99,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       directDeposits: undefined,
       accountBalanceIntervals: undefined,
       subTransactions: undefined,
+      startingAccountBalanceIntervals: undefined,
     },
   },
   {
@@ -152,6 +153,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       directDeposits: undefined,
       accountBalanceIntervals: undefined,
       subTransactions: undefined,
+      startingAccountBalanceIntervals: undefined,
     },
   },
   {
@@ -218,6 +220,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       directDeposits: undefined,
       accountBalanceIntervals: undefined,
       subTransactions: undefined,
+      startingAccountBalanceIntervals: undefined,
     },
   },
   {
@@ -272,6 +275,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       directDeposits: undefined,
       accountBalanceIntervals: undefined,
       subTransactions: undefined,
+      startingAccountBalanceIntervals: undefined,
     },
   },
   {
@@ -385,6 +389,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       directDeposits: undefined,
       accountBalanceIntervals: undefined,
       subTransactions: undefined,
+      startingAccountBalanceIntervals: undefined,
     },
   },
   {
@@ -555,6 +560,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       directDeposits: undefined,
       accountBalanceIntervals: undefined,
       subTransactions: undefined,
+      startingAccountBalanceIntervals: undefined,
     },
   },
   {
@@ -673,6 +679,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       directDeposits: undefined,
       accountBalanceIntervals: undefined,
       subTransactions: undefined,
+      startingAccountBalanceIntervals: undefined,
     },
   },
   {
@@ -770,6 +777,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       directDeposits: undefined,
       accountBalanceIntervals: undefined,
       subTransactions: undefined,
+      startingAccountBalanceIntervals: undefined,
     },
   },
   {
@@ -851,6 +859,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       directDeposits: undefined,
       accountBalanceIntervals: undefined,
       subTransactions: undefined,
+      startingAccountBalanceIntervals: undefined,
     },
   },
   {
@@ -940,6 +949,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       directDeposits: undefined,
       accountBalanceIntervals: undefined,
       subTransactions: undefined,
+      startingAccountBalanceIntervals: undefined,
     },
   },
   {
@@ -1150,6 +1160,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       directDeposits: undefined,
       accountBalanceIntervals: undefined,
       subTransactions: undefined,
+      startingAccountBalanceIntervals: undefined,
     },
   },
   {
@@ -1210,6 +1221,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       directDeposits: undefined,
       accountBalanceIntervals: undefined,
       subTransactions: undefined,
+      startingAccountBalanceIntervals: undefined,
     },
   },
   {
@@ -1286,6 +1298,7 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
       ],
       accountBalanceIntervals: undefined,
       subTransactions: undefined,
+      startingAccountBalanceIntervals: undefined,
     },
   },
   {
@@ -1349,6 +1362,123 @@ export const ValidTransactionBodyTestCases: ValidTransactionBodyTestCase[] = [
         },
       ],
       subTransactions: undefined,
+      startingAccountBalanceIntervals: undefined,
+    },
+  },
+  {
+    testName:
+      'Tx body with direct deposits, account balance intervals and starting account balance intervals',
+    cbor: 'a700d9010281825820b84a0f15c218b0ec4cbdc0537a85d121620f1fd5a1ab69ad8cf80b6a2f54ac2500018182581d60b8d52f1454659780800370a190884c38b8583c46a92d8b0f9857bd101a05f5e10002182a030a1819a1581de01d227aefa4b773149170885aadba30aab3127cc611ddbc4999def61c1903e8181aa4581de014c16d7f43243bd81478e68b9db53a8528fd4fb1078d58d54a7f112400581de01d227aefa4b773149170885aadba30aab3127cc611ddbc4999def61c821a004c4b40f6581de0f61c42cbf7c8c53af3f520508212ad3e72f674f957fe23ff0acb497382f61a00989680581df064640ec9c01e445fb8ba49897c42bdd7e86729f1bf2551e42765e73c821a004c4b401a00989680181ba2581de01d227aefa4b773149170885aadba30aab3127cc611ddbc4999def61c1a006acfc0581df064640ec9c01e445fb8ba49897c42bdd7e86729f1bf2551e42765e73c82011b000000012a05f200',
+    txBody: {
+      inputs: {
+        items: [
+          {
+            transactionId: toFixLenBuffer(
+              'b84a0f15c218b0ec4cbdc0537a85d121620f1fd5a1ab69ad8cf80b6a2f54ac25',
+              32,
+            ),
+            index: toUint(0),
+          },
+        ],
+        hasTag: true,
+      } as CddlSet<TransactionInput>,
+      outputs: [
+        {
+          format: TxOutputFormat.ARRAY_LEGACY,
+          address: toFixLenBuffer(
+            '60b8d52f1454659780800370a190884c38b8583c46a92d8b0f9857bd10',
+            29,
+          ),
+          amount: {
+            type: AmountType.WITHOUT_MULTIASSET,
+            coin: toUint(100000000),
+          },
+          datumHash: undefined,
+        },
+      ],
+      fee: toUint(42),
+      ttl: toUint(10),
+      certificates: undefined,
+      withdrawals: undefined,
+      update: undefined,
+      auxiliaryDataHash: undefined,
+      validityIntervalStart: undefined,
+      mint: undefined,
+      scriptDataHash: undefined,
+      collateralInputs: undefined,
+      requiredSigners: undefined,
+      networkId: undefined,
+      collateralReturnOutput: undefined,
+      totalCollateral: undefined,
+      referenceInputs: undefined,
+      votingProcedures: undefined,
+      proposalProcedures: undefined,
+      treasury: undefined,
+      donation: undefined,
+      directDeposits: [
+        {
+          rewardAccount: toFixLenBuffer(
+            'e01d227aefa4b773149170885aadba30aab3127cc611ddbc4999def61c',
+            29,
+          ),
+          amount: toUint(1000),
+        },
+      ],
+      accountBalanceIntervals: [
+        {
+          rewardAccount: toFixLenBuffer(
+            'e014c16d7f43243bd81478e68b9db53a8528fd4fb1078d58d54a7f1124',
+            29,
+          ),
+          type: AccountBalanceIntervalType.EXACT,
+          balance: toUint(0),
+        },
+        {
+          rewardAccount: toFixLenBuffer(
+            'e01d227aefa4b773149170885aadba30aab3127cc611ddbc4999def61c',
+            29,
+          ),
+          type: AccountBalanceIntervalType.LOWER_BOUND,
+          lowerBound: toUint(5000000),
+        },
+        {
+          rewardAccount: toFixLenBuffer(
+            'e0f61c42cbf7c8c53af3f520508212ad3e72f674f957fe23ff0acb4973',
+            29,
+          ),
+          type: AccountBalanceIntervalType.UPPER_BOUND,
+          upperBound: toUint(10000000),
+        },
+        {
+          rewardAccount: toFixLenBuffer(
+            'f064640ec9c01e445fb8ba49897c42bdd7e86729f1bf2551e42765e73c',
+            29,
+          ),
+          type: AccountBalanceIntervalType.BOTH_BOUNDS,
+          lowerBound: toUint(5000000),
+          upperBound: toUint(10000000),
+        },
+      ],
+      subTransactions: undefined,
+      startingAccountBalanceIntervals: [
+        {
+          rewardAccount: toFixLenBuffer(
+            'e01d227aefa4b773149170885aadba30aab3127cc611ddbc4999def61c',
+            29,
+          ),
+          type: AccountBalanceIntervalType.EXACT,
+          balance: toUint(7000000),
+        },
+        {
+          rewardAccount: toFixLenBuffer(
+            'f064640ec9c01e445fb8ba49897c42bdd7e86729f1bf2551e42765e73c',
+            29,
+          ),
+          type: AccountBalanceIntervalType.BOTH_BOUNDS,
+          lowerBound: toUint(1),
+          upperBound: toUint(5000000000),
+        },
+      ],
     },
   },
 ]
@@ -1416,6 +1546,7 @@ export const TransformTransactionTestCases: TransformTransactionBodyTestCase[] =
         directDeposits: undefined,
         accountBalanceIntervals: undefined,
         subTransactions: undefined,
+        startingAccountBalanceIntervals: undefined,
       },
     },
     {
@@ -1471,6 +1602,7 @@ export const TransformTransactionTestCases: TransformTransactionBodyTestCase[] =
         directDeposits: undefined,
         accountBalanceIntervals: undefined,
         subTransactions: undefined,
+        startingAccountBalanceIntervals: undefined,
       },
     },
     {
@@ -1529,6 +1661,7 @@ export const TransformTransactionTestCases: TransformTransactionBodyTestCase[] =
         directDeposits: undefined,
         accountBalanceIntervals: undefined,
         subTransactions: undefined,
+        startingAccountBalanceIntervals: undefined,
       },
     },
     {
@@ -1654,6 +1787,7 @@ export const TransformTransactionTestCases: TransformTransactionBodyTestCase[] =
         directDeposits: undefined,
         accountBalanceIntervals: undefined,
         subTransactions: undefined,
+        startingAccountBalanceIntervals: undefined,
       },
     },
   ]
@@ -1717,6 +1851,7 @@ export const ValidTransactionTestCases: ValidTransactionTestCase[] = [
         directDeposits: undefined,
         accountBalanceIntervals: undefined,
         subTransactions: undefined,
+        startingAccountBalanceIntervals: undefined,
       },
       witnessSet: new Map([
         [
@@ -1797,6 +1932,7 @@ export const ValidTransactionTestCases: ValidTransactionTestCase[] = [
         directDeposits: undefined,
         accountBalanceIntervals: undefined,
         subTransactions: undefined,
+        startingAccountBalanceIntervals: undefined,
       },
       witnessSet: new Map([
         [
@@ -1948,6 +2084,7 @@ export const ValidTransactionTestCases: ValidTransactionTestCase[] = [
         directDeposits: undefined,
         accountBalanceIntervals: undefined,
         subTransactions: undefined,
+        startingAccountBalanceIntervals: undefined,
       },
       witnessSet: new Map([
         [
@@ -2139,6 +2276,7 @@ export const ValidTransactionTestCases: ValidTransactionTestCase[] = [
         directDeposits: undefined,
         accountBalanceIntervals: undefined,
         subTransactions: undefined,
+        startingAccountBalanceIntervals: undefined,
       },
       witnessSet: {},
       scriptValidity: true,

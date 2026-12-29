@@ -559,11 +559,12 @@ export type TransactionBody = {
   subTransactions?: CddlNonEmptyOrderedSet<SubTransaction>
   directDeposits?: DirectDeposit[]
   accountBalanceIntervals?: AccountBalanceInterval[]
+  startingAccountBalanceIntervals?: AccountBalanceInterval[]
 }
 
 // Sub-transaction body (CIP-118): a transaction body without the fee,
-// the update, the collateral fields and sub-transactions, with the required
-// top-level guards
+// the update, the collateral fields, sub-transactions and starting account
+// balance intervals, with the required top-level guards
 export type SubTransactionBody = Omit<
   TransactionBody,
   | 'fee'
@@ -572,6 +573,7 @@ export type SubTransactionBody = Omit<
   | 'collateralReturnOutput'
   | 'totalCollateral'
   | 'subTransactions'
+  | 'startingAccountBalanceIntervals'
 > & {
   requiredTopLevelGuards?: RequiredTopLevelGuard[]
 }

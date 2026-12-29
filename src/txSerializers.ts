@@ -502,6 +502,13 @@ export const serializeTxBody = (txBody: TransactionBody) =>
       TransactionBodyKeys.SUB_TRANSACTIONS,
       serializeCddlSetBaseOrUndefined(txBody.subTransactions, serializeSubTx),
     ],
+    [
+      TransactionBodyKeys.STARTING_ACCOUNT_BALANCE_INTERVALS,
+      txBody.startingAccountBalanceIntervals &&
+        serializeAccountBalanceIntervals(
+          txBody.startingAccountBalanceIntervals,
+        ),
+    ],
   ])
 
 export const serializeTx = (tx: Transaction) => {

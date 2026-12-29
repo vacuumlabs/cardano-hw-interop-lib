@@ -113,6 +113,7 @@ export enum TransactionBodyKeys {
   REQUIRED_TOP_LEVEL_GUARDS = 24,
   DIRECT_DEPOSITS = 25,
   ACCOUNT_BALANCE_INTERVALS = 26,
+  STARTING_ACCOUNT_BALANCE_INTERVALS = 27,
 }
 
 // The transaction body keys that a sub-transaction body must not have (CIP-118)
@@ -122,6 +123,7 @@ export const TOP_LEVEL_ONLY_TRANSACTION_BODY_KEYS: number[] = [
   TransactionBodyKeys.COLLATERAL_RETURN_OUTPUT,
   TransactionBodyKeys.TOTAL_COLLATERAL,
   TransactionBodyKeys.SUB_TRANSACTIONS,
+  TransactionBodyKeys.STARTING_ACCOUNT_BALANCE_INTERVALS,
 ]
 
 // The sub-transaction body keys that a transaction body must not have

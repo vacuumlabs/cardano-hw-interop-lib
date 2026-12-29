@@ -201,6 +201,11 @@ describe('Sub-transactions', () => {
         errMsg: ParseErrorReason.INVALID_SUB_TX_BODY_TOP_LEVEL_ONLY_ITEMS,
       },
       {
+        testName: 'Starting account balance intervals',
+        cbor: `a3${SUB_TX_BODY_INPUTS}0180181ba1581de0d2342b471ccee5fba7a732d571c19d0c9cd5e778bdacd2aebec2776d01`,
+        errMsg: ParseErrorReason.INVALID_SUB_TX_BODY_TOP_LEVEL_ONLY_ITEMS,
+      },
+      {
         testName: 'Update',
         cbor: `a3${SUB_TX_BODY_INPUTS}018006f6`,
         errMsg: ParseErrorReason.INVALID_SUB_TX_BODY_UNKNOWN_ITEMS,
@@ -406,6 +411,13 @@ describe('Sub-transactions', () => {
         reason:
           ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_ACCOUNT_BALANCE_INTERVALS,
         position: 'transaction_body.account_balance_intervals',
+      },
+      {
+        testName: 'starting account balance intervals',
+        fields: {startingAccountBalanceIntervals: accountBalanceIntervals},
+        reason:
+          ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_STARTING_ACCOUNT_BALANCE_INTERVALS,
+        position: 'transaction_body.starting_account_balance_intervals',
       },
     ]
     for (const {testName, fields, reason, position} of poolRegistrationCases) {

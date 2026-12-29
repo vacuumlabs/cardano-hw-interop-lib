@@ -1355,7 +1355,7 @@ const parseSubTxBodyFields = (
 })
 
 // sub_transaction_body: a transaction body without the fee, the collateral
-// fields and sub-transactions (CIP-118)
+// fields, sub-transactions and starting account balance intervals (CIP-118)
 export const parseSubTxBody = (unparsedTxBody: unknown): SubTransactionBody => {
   validate(
     isMapWithKeysOfType(unparsedTxBody, isNumber),
@@ -1438,6 +1438,15 @@ export const parseTxBody = (unparsedTxBody: unknown): TransactionBody => {
     subTransactions: parseOptional(
       unparsedTxBody.get(TransactionBodyKeys.SUB_TRANSACTIONS),
       parseSubTransactions,
+    ),
+    startingAccountBalanceIntervals: parseOptional(
+      unparsedTxBody.get(
+        TransactionBodyKeys.STARTING_ACCOUNT_BALANCE_INTERVALS,
+      ),
+      createParser(
+        parseAccountBalanceIntervals,
+        ParseErrorReason.INVALID_STARTING_ACCOUNT_BALANCE_INTERVALS,
+      ),
     ),
   }
 }
