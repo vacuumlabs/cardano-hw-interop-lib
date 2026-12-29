@@ -510,6 +510,29 @@ export type DirectDeposit = {
   amount: Coin
 }
 
+// Account balance interval, each type has its own encoding
+export enum AccountBalanceIntervalType {
+  EXACT,
+  LOWER_BOUND,
+  UPPER_BOUND,
+  BOTH_BOUNDS,
+}
+
+// the lower bound is inclusive and the upper bound is exclusive
+export type AccountBalanceIntervalBounds =
+  | {type: AccountBalanceIntervalType.EXACT; balance: Coin}
+  | {type: AccountBalanceIntervalType.LOWER_BOUND; lowerBound: Coin}
+  | {type: AccountBalanceIntervalType.UPPER_BOUND; upperBound: Coin}
+  | {
+      type: AccountBalanceIntervalType.BOTH_BOUNDS
+      lowerBound: Coin
+      upperBound: Coin
+    }
+
+export type AccountBalanceInterval = {
+  rewardAccount: RewardAccount
+} & AccountBalanceIntervalBounds
+
 // Transaction body
 export type TransactionBody = {
   inputs: CddlSet<TransactionInput>
@@ -535,6 +558,7 @@ export type TransactionBody = {
   donation?: Coin
   subTransactions?: CddlNonEmptyOrderedSet<SubTransaction>
   directDeposits?: DirectDeposit[]
+  accountBalanceIntervals?: AccountBalanceInterval[]
 }
 
 // Sub-transaction body (CIP-118): a transaction body without the fee,

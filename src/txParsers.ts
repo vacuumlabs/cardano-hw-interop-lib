@@ -55,6 +55,9 @@ import {
   RequiredSigner,
   RequiredSigners,
   RequiredSignersFormat,
+  AccountBalanceInterval,
+  AccountBalanceIntervalBounds,
+  AccountBalanceIntervalType,
   DirectDeposit,
   RequiredTopLevelGuard,
   RewardAccount,
@@ -1235,6 +1238,53 @@ export const parseDirectDeposits = (unparsed: unknown): DirectDeposit[] =>
     ParseErrorReason.INVALID_DIRECT_DEPOSITS,
   ).map(([rewardAccount, amount]) => ({rewardAccount, amount}))
 
+const parseAccountBalance = createParser(
+  parseUint,
+  ParseErrorReason.INVALID_ACCOUNT_BALANCE_INTERVAL,
+)
+
+const parseAccountBalanceInterval = (
+  unparsed: unknown,
+): AccountBalanceIntervalBounds => {
+  if (!isArray(unparsed)) {
+    return {
+      type: AccountBalanceIntervalType.EXACT,
+      balance: parseAccountBalance(unparsed),
+    }
+  }
+  const [lowerBound, upperBound] = parseTuple(
+    unparsed,
+    ParseErrorReason.INVALID_ACCOUNT_BALANCE_INTERVAL,
+    createParser(parseNullable, parseAccountBalance),
+    createParser(parseNullable, parseAccountBalance),
+  )
+  if (lowerBound !== null && upperBound !== null) {
+    return {
+      type: AccountBalanceIntervalType.BOTH_BOUNDS,
+      lowerBound,
+      upperBound,
+    }
+  }
+  if (lowerBound !== null) {
+    return {type: AccountBalanceIntervalType.LOWER_BOUND, lowerBound}
+  }
+  validate(
+    upperBound !== null,
+    ParseErrorReason.INVALID_ACCOUNT_BALANCE_INTERVAL,
+  )
+  return {type: AccountBalanceIntervalType.UPPER_BOUND, upperBound}
+}
+
+export const parseAccountBalanceIntervals = (
+  unparsed: unknown,
+  errMsg: ParseErrorReason,
+): AccountBalanceInterval[] =>
+  parseNonEmptyRewardAccountMap(
+    unparsed,
+    parseAccountBalanceInterval,
+    errMsg,
+  ).map(([rewardAccount, interval]) => ({rewardAccount, ...interval}))
+
 // The fields that a sub-transaction body and a transaction body share
 const parseSubTxBodyFields = (
   unparsedTxBody: Map<number, unknown>,
@@ -1294,6 +1344,13 @@ const parseSubTxBodyFields = (
   directDeposits: parseOptional(
     unparsedTxBody.get(TransactionBodyKeys.DIRECT_DEPOSITS),
     parseDirectDeposits,
+  ),
+  accountBalanceIntervals: parseOptional(
+    unparsedTxBody.get(TransactionBodyKeys.ACCOUNT_BALANCE_INTERVALS),
+    createParser(
+      parseAccountBalanceIntervals,
+      ParseErrorReason.INVALID_ACCOUNT_BALANCE_INTERVALS,
+    ),
   ),
 })
 

@@ -39,6 +39,8 @@ import {
   CredentialType,
   RequiredSigners,
   RequiredSignersFormat,
+  AccountBalanceInterval,
+  AccountBalanceIntervalType,
   DirectDeposit,
   RequiredTopLevelGuard,
   SubTransaction,
@@ -379,6 +381,31 @@ const serializeDirectDeposits = (
     directDeposits.map(({rewardAccount, amount}) => [rewardAccount, amount]),
   )
 
+const serializeAccountBalanceInterval = (interval: AccountBalanceInterval) => {
+  switch (interval.type) {
+    case AccountBalanceIntervalType.EXACT:
+      return interval.balance
+    case AccountBalanceIntervalType.LOWER_BOUND:
+      return [interval.lowerBound, null]
+    case AccountBalanceIntervalType.UPPER_BOUND:
+      return [null, interval.upperBound]
+    case AccountBalanceIntervalType.BOTH_BOUNDS:
+      return [interval.lowerBound, interval.upperBound]
+    default:
+      unreachable(interval)
+  }
+}
+
+const serializeAccountBalanceIntervals = (
+  intervals: AccountBalanceInterval[],
+) =>
+  new Map(
+    intervals.map((interval) => [
+      interval.rewardAccount,
+      serializeAccountBalanceInterval(interval),
+    ]),
+  )
+
 // The fields that a sub-transaction body and a transaction body share
 const serializeSubTxBodyFields = (
   txBody: Omit<SubTransactionBody, 'requiredTopLevelGuards'>,
@@ -430,6 +457,11 @@ const serializeSubTxBodyFields = (
   [
     TransactionBodyKeys.DIRECT_DEPOSITS,
     txBody.directDeposits && serializeDirectDeposits(txBody.directDeposits),
+  ],
+  [
+    TransactionBodyKeys.ACCOUNT_BALANCE_INTERVALS,
+    txBody.accountBalanceIntervals &&
+      serializeAccountBalanceIntervals(txBody.accountBalanceIntervals),
   ],
 ]
 

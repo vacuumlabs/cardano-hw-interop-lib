@@ -112,6 +112,7 @@ export enum TransactionBodyKeys {
   SUB_TRANSACTIONS = 23,
   REQUIRED_TOP_LEVEL_GUARDS = 24,
   DIRECT_DEPOSITS = 25,
+  ACCOUNT_BALANCE_INTERVALS = 26,
 }
 
 // The transaction body keys that a sub-transaction body must not have (CIP-118)

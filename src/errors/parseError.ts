@@ -115,6 +115,9 @@ export enum ParseErrorReason {
   INVALID_DIRECT_DEPOSIT_AMOUNT = 'Invalid direct deposit amount',
   INVALID_DIRECT_DEPOSITS = 'Invalid direct deposits',
 
+  INVALID_ACCOUNT_BALANCE_INTERVAL = 'Invalid account balance interval',
+  INVALID_ACCOUNT_BALANCE_INTERVALS = 'Invalid account balance intervals',
+
   INVALID_TX_CBOR = 'Invalid transaction CBOR',
   INVALID_TX_BODY_CBOR = 'Invalid transaction body CBOR',
   INVALID_TX_BODY_UNKNOWN_ITEMS = 'Transaction body contains unknown items',

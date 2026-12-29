@@ -24,6 +24,7 @@ import {
   validateSubTx,
   validateTx,
 } from '../../src/index'
+import {AccountBalanceIntervalType} from '../../src/types'
 import {validateTxCommon} from '../../src/txValidators'
 import {blake2b256} from '../../src/utils'
 import {
@@ -38,6 +39,7 @@ import {
   unwitnessedSubTxCbor,
   unwitnessedSubTxId,
   witnessedSubTxCbor,
+  subTxWithAccountBalanceIntervalsCbor,
 } from './__fixtures__/subTransactions'
 import {ValidTransactionBodyTestCases} from './__fixtures__/transactionBodies'
 
@@ -102,6 +104,20 @@ describe('Sub-transactions', () => {
         }
       })
     }
+
+    it('Sub-transaction with account balance intervals', () => {
+      const cbor = subTxWithAccountBalanceIntervalsCbor
+      const subTx = decodeSubTx(fromHex(cbor))
+      expect(
+        subTx.body.accountBalanceIntervals?.map(({type}) => type),
+      ).to.deep.equal([
+        AccountBalanceIntervalType.EXACT,
+        AccountBalanceIntervalType.LOWER_BOUND,
+        AccountBalanceIntervalType.UPPER_BOUND,
+        AccountBalanceIntervalType.BOTH_BOUNDS,
+      ])
+      expect(encodeSubTx(subTx).toString('hex')).to.equal(cbor)
+    })
 
     it('Sub-transactions keep their order and the set tag', () => {
       const tx = decodeTx(fromHex(txWithThreeSubTxsCbor))
@@ -248,7 +264,11 @@ describe('Sub-transactions', () => {
       ]) {
         expect(validateTx(fromHex(cbor))).to.deep.equal([])
       }
-      for (const cbor of [unwitnessedSubTxCbor, witnessedSubTxCbor]) {
+      for (const cbor of [
+        unwitnessedSubTxCbor,
+        witnessedSubTxCbor,
+        subTxWithAccountBalanceIntervalsCbor,
+      ]) {
         expect(validateSubTx(fromHex(cbor))).to.deep.equal([])
       }
     })
@@ -362,6 +382,9 @@ describe('Sub-transactions', () => {
     const {subTransactions} = decodeTx(fromHex(txWithSubTxCbor)).body
     const {directDeposits} = decodeTx(fromHex(txWithSubTxDirectDepositsCbor))
       .body.subTransactions!.items[0].body
+    const {accountBalanceIntervals} = decodeSubTx(
+      fromHex(subTxWithAccountBalanceIntervalsCbor),
+    ).body
     const poolRegistrationCases = [
       {
         testName: 'sub-transactions',
@@ -376,6 +399,13 @@ describe('Sub-transactions', () => {
         reason:
           ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_DIRECT_DEPOSITS,
         position: 'transaction_body.direct_deposits',
+      },
+      {
+        testName: 'account balance intervals',
+        fields: {accountBalanceIntervals},
+        reason:
+          ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_ACCOUNT_BALANCE_INTERVALS,
+        position: 'transaction_body.account_balance_intervals',
       },
     ]
     for (const {testName, fields, reason, position} of poolRegistrationCases) {
