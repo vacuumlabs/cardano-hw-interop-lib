@@ -7,6 +7,7 @@ import type {
   Mint,
   Multiasset,
   RequiredSigners,
+  DirectDeposit,
   RequiredTopLevelGuard,
   SubTransaction,
   SubTransactionBody,
@@ -436,6 +437,23 @@ function* validateVotingProcedures(
   }
 }
 
+function* validateDirectDeposits(
+  directDeposits: DirectDeposit[],
+): ValidatorReturnType {
+  yield* validateListConstraints(
+    directDeposits,
+    'transaction_body.direct_deposits',
+    false,
+  )
+
+  for (const {rewardAccount, amount} of directDeposits) {
+    yield* validateUint64(
+      amount,
+      `transaction_body.direct_deposits[${rewardAccount.toString('hex')}]`,
+    )
+  }
+}
+
 /**
  * Checks if a transaction contains pool registration certificate; if it does,
  * runs a series of validators for pool registration transactions.
@@ -603,6 +621,14 @@ function* validatePoolRegistrationTransaction(
       'transaction_body.sub_transactions',
     ),
   )
+
+  yield* validate(
+    txBody.directDeposits === undefined,
+    err(
+      ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_DIRECT_DEPOSITS,
+      'transaction_body.direct_deposits',
+    ),
+  )
 }
 
 /**
@@ -672,6 +698,7 @@ function* validateTxBody(txBody: AnyTransactionBody): ValidatorReturnType {
     txBody.requiredTopLevelGuards,
     validateRequiredTopLevelGuards,
   )
+  yield* validateOptional(txBody.directDeposits, validateDirectDeposits)
 
   // extra checks for transactions containing stake pool registration certificates
   yield* validatePoolRegistrationTransaction(txBody)

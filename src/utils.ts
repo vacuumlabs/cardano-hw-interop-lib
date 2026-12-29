@@ -111,6 +111,7 @@ export enum TransactionBodyKeys {
   DONATION = 22,
   SUB_TRANSACTIONS = 23,
   REQUIRED_TOP_LEVEL_GUARDS = 24,
+  DIRECT_DEPOSITS = 25,
 }
 
 // The transaction body keys that a sub-transaction body must not have (CIP-118)

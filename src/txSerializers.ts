@@ -39,6 +39,7 @@ import {
   CredentialType,
   RequiredSigners,
   RequiredSignersFormat,
+  DirectDeposit,
   RequiredTopLevelGuard,
   SubTransaction,
   SubTransactionBody,
@@ -371,6 +372,13 @@ const serializeRequiredTopLevelGuards = (guards: RequiredTopLevelGuard[]) =>
     ]),
   )
 
+const serializeDirectDeposits = (
+  directDeposits: DirectDeposit[],
+): Map<RewardAccount, Coin> =>
+  new Map(
+    directDeposits.map(({rewardAccount, amount}) => [rewardAccount, amount]),
+  )
+
 // The fields that a sub-transaction body and a transaction body share
 const serializeSubTxBodyFields = (
   txBody: Omit<SubTransactionBody, 'requiredTopLevelGuards'>,
@@ -419,6 +427,10 @@ const serializeSubTxBodyFields = (
   ],
   [TransactionBodyKeys.TREASURY, identity(txBody.treasury)],
   [TransactionBodyKeys.DONATION, identity(txBody.donation)],
+  [
+    TransactionBodyKeys.DIRECT_DEPOSITS,
+    txBody.directDeposits && serializeDirectDeposits(txBody.directDeposits),
+  ],
 ]
 
 export const serializeSubTxBody = (txBody: SubTransactionBody) =>

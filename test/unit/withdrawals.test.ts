@@ -1,6 +1,6 @@
 import {ParseErrorReason} from '../../src/errors'
-import {parseWithdrawals} from '../../src/txParsers'
-import type {Withdrawal} from '../../src/types'
+import {parseDirectDeposits, parseWithdrawals} from '../../src/txParsers'
+import type {DirectDeposit, Withdrawal} from '../../src/types'
 import type {InvalidParseTestCase, ValidParseTestCase} from '../test_utils'
 import {registerTests, rewardAccount, toUint} from '../test_utils'
 
@@ -60,4 +60,43 @@ registerTests(
   parseWithdrawals,
   ValidWithdrawalsTestCases,
   InvalidWithdrawalsTestCases,
+)
+
+// a direct deposit has the same format as a withdrawal
+const ValidDirectDepositsTestCases: ValidParseTestCase<DirectDeposit[]>[] =
+  ValidWithdrawalsTestCases
+
+const InvalidDirectDepositsTestCases: InvalidParseTestCase[] = [
+  {
+    testName: 'Not a map',
+    cbor: '83016161f6',
+    errMsg: ParseErrorReason.INVALID_DIRECT_DEPOSITS,
+  },
+  {
+    testName: 'Empty map',
+    cbor: 'a0',
+    errMsg: ParseErrorReason.INVALID_DIRECT_DEPOSITS,
+  },
+  {
+    testName: 'Invalid reward account as map key',
+    cbor: 'a10102',
+    errMsg: ParseErrorReason.INVALID_REWARD_ACCOUNT,
+  },
+  {
+    testName: 'Invalid amount as map value',
+    cbor: 'a1581de12c049dfed8bc41edefbbc835ca0a739cac961557950262ef48bcff1d20',
+    errMsg: ParseErrorReason.INVALID_DIRECT_DEPOSIT_AMOUNT,
+  },
+  {
+    testName: 'Duplicate reward account',
+    cbor: 'a2581de12c049dfed8bc41edefbbc835ca0a739cac961557950262ef48bcff1d00581de12c049dfed8bc41edefbbc835ca0a739cac961557950262ef48bcff1d01',
+    errMsg: ParseErrorReason.INVALID_DIRECT_DEPOSITS,
+  },
+]
+
+registerTests(
+  'Parse direct deposits',
+  parseDirectDeposits,
+  ValidDirectDepositsTestCases,
+  InvalidDirectDepositsTestCases,
 )

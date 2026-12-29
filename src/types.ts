@@ -505,6 +505,11 @@ export type RequiredTopLevelGuard = {
   originalDatumCbor?: Buffer
 }
 
+export type DirectDeposit = {
+  rewardAccount: RewardAccount
+  amount: Coin
+}
+
 // Transaction body
 export type TransactionBody = {
   inputs: CddlSet<TransactionInput>
@@ -529,6 +534,7 @@ export type TransactionBody = {
   treasury?: Coin
   donation?: Coin
   subTransactions?: CddlNonEmptyOrderedSet<SubTransaction>
+  directDeposits?: DirectDeposit[]
 }
 
 // Sub-transaction body (CIP-118): a transaction body without the fee,

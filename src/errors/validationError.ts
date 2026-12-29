@@ -26,6 +26,7 @@ export enum ValidationErrorReason {
   POOL_REGISTRATION_CERTIFICATE_WITH_DONATION = 'If a transaction contains a pool registration certificate, then it must not contain treasury donation entry',
   POOL_REGISTRATION_CERTIFICATE_WITH_REQUIRED_TOP_LEVEL_GUARDS = 'If a transaction contains a pool registration certificate, then it must not contain required top-level guards',
   POOL_REGISTRATION_CERTIFICATE_WITH_SUB_TRANSACTIONS = 'If a transaction contains a pool registration certificate, then it must not contain sub-transactions',
+  POOL_REGISTRATION_CERTIFICATE_WITH_DIRECT_DEPOSITS = 'If a transaction contains a pool registration certificate, then it must not contain direct deposits',
   TOO_MANY_VOTERS_IN_VOTING_PROCEDURES = 'Only a single voter is allowed in voting procedures',
   INVALID_NUMBER_OF_VOTING_PROCEDURES = 'There must be exactly one voting procedure per voter',
   SUB_TRANSACTION_BODY_CBOR_IS_NOT_CANONICAL = 'Sub-transaction body CBOR is not canonical',
@@ -91,6 +92,8 @@ const validationErrorFixability: Record<ValidationErrorReason, boolean> = {
   [ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_REQUIRED_TOP_LEVEL_GUARDS]:
     UNFIXABLE,
   [ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_SUB_TRANSACTIONS]:
+    UNFIXABLE,
+  [ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_DIRECT_DEPOSITS]:
     UNFIXABLE,
   [ValidationErrorReason.TOO_MANY_VOTERS_IN_VOTING_PROCEDURES]: UNFIXABLE,
   [ValidationErrorReason.INVALID_NUMBER_OF_VOTING_PROCEDURES]: UNFIXABLE,

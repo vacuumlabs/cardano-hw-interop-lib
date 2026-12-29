@@ -55,7 +55,9 @@ import {
   RequiredSigner,
   RequiredSigners,
   RequiredSignersFormat,
+  DirectDeposit,
   RequiredTopLevelGuard,
+  RewardAccount,
   KeyCredential,
   SubTransaction,
   SubTransactionBody,
@@ -1209,6 +1211,30 @@ export const parseRequiredTopLevelGuards = (
   return guards
 }
 
+const parseNonEmptyRewardAccountMap = <T>(
+  unparsed: unknown,
+  parseValue: Parser<T>,
+  errMsg: ParseErrorReason,
+): [RewardAccount, T][] => {
+  const entries = Array.from(
+    parseMap(unparsed, parseRewardAccount, parseValue, errMsg),
+  )
+  validate(entries.length > 0, errMsg)
+  // the map keys are byte strings, so the CBOR decoder does not reject duplicates
+  const rewardAccounts = new Set(
+    entries.map(([rewardAccount]) => rewardAccount.toString('hex')),
+  )
+  validate(rewardAccounts.size === entries.length, errMsg)
+  return entries
+}
+
+export const parseDirectDeposits = (unparsed: unknown): DirectDeposit[] =>
+  parseNonEmptyRewardAccountMap(
+    unparsed,
+    createParser(parseUint, ParseErrorReason.INVALID_DIRECT_DEPOSIT_AMOUNT),
+    ParseErrorReason.INVALID_DIRECT_DEPOSITS,
+  ).map(([rewardAccount, amount]) => ({rewardAccount, amount}))
+
 // The fields that a sub-transaction body and a transaction body share
 const parseSubTxBodyFields = (
   unparsedTxBody: Map<number, unknown>,
@@ -1264,6 +1290,10 @@ const parseSubTxBodyFields = (
   donation: parseOptional(
     unparsedTxBody.get(TransactionBodyKeys.DONATION),
     parseDonation,
+  ),
+  directDeposits: parseOptional(
+    unparsedTxBody.get(TransactionBodyKeys.DIRECT_DEPOSITS),
+    parseDirectDeposits,
   ),
 })
 

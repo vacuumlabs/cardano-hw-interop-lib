@@ -32,6 +32,7 @@ import {
   txWithSubTxDirectDepositsCbor,
   txWithSubTxId,
   txWithSubTxMintCbor,
+  txWithSubTxOnlyDirectDepositsCbor,
   txWithThreeSubTxsCbor,
   unwitnessedSubTx,
   unwitnessedSubTxCbor,
@@ -81,6 +82,10 @@ describe('Sub-transactions', () => {
       {
         testName: 'Transaction with a sub-transaction with mint',
         cbor: txWithSubTxMintCbor,
+      },
+      {
+        testName: 'Transaction with a sub-transaction with direct deposits',
+        cbor: txWithSubTxDirectDepositsCbor,
       },
     ]
     for (const {testName, cbor} of txCases) {
@@ -184,11 +189,6 @@ describe('Sub-transactions', () => {
         cbor: `a3${SUB_TX_BODY_INPUTS}018006f6`,
         errMsg: ParseErrorReason.INVALID_SUB_TX_BODY_UNKNOWN_ITEMS,
       },
-      {
-        testName: 'Direct deposits (not supported yet)',
-        cbor: `a3${SUB_TX_BODY_INPUTS}01801819a1581de0d2342b471ccee5fba7a732d571c19d0c9cd5e778bdacd2aebec2776d01`,
-        errMsg: ParseErrorReason.INVALID_SUB_TX_BODY_UNKNOWN_ITEMS,
-      },
     ]
     for (const {testName, cbor, errMsg} of invalidSubTxBodies) {
       it(`Sub-transaction body: ${testName}`, () => {
@@ -230,13 +230,6 @@ describe('Sub-transactions', () => {
         ParseErrorReason.INVALID_SUB_TX_BODY_TOP_LEVEL_ONLY_ITEMS,
       )
     })
-
-    it('cardano-cli sub-transaction with direct deposits', () => {
-      expect(() => decodeTx(fromHex(txWithSubTxDirectDepositsCbor))).to.throw(
-        ParseError,
-        ParseErrorReason.INVALID_SUB_TX_BODY_UNKNOWN_ITEMS,
-      )
-    })
   })
 
   describe('Validate and transform', () => {
@@ -251,6 +244,7 @@ describe('Sub-transactions', () => {
         txWithThreeSubTxsCbor,
         txWithSubTxAuxiliaryDataCbor,
         txWithSubTxMintCbor,
+        txWithSubTxOnlyDirectDepositsCbor,
       ]) {
         expect(validateTx(fromHex(cbor))).to.deep.equal([])
       }
@@ -362,23 +356,38 @@ describe('Sub-transactions', () => {
       )
     })
 
-    it('Pool registration with sub-transactions', () => {
-      const poolRegistrationCase = ValidTransactionBodyTestCases.find(
-        ({testName}) => testName === 'Tx body with certificates',
-      )!
-      const {subTransactions} = decodeTx(fromHex(txWithSubTxCbor)).body
-      const cbor = fromHex(poolRegistrationCase.cbor)
-      const errors = validateTxCommon(cbor, cbor, {
-        ...poolRegistrationCase.txBody,
-        subTransactions,
-      })
-      expect(errors).to.deep.include(
-        err(
+    const poolRegistrationCase = ValidTransactionBodyTestCases.find(
+      ({testName}) => testName === 'Tx body with certificates',
+    )!
+    const {subTransactions} = decodeTx(fromHex(txWithSubTxCbor)).body
+    const {directDeposits} = decodeTx(fromHex(txWithSubTxDirectDepositsCbor))
+      .body.subTransactions!.items[0].body
+    const poolRegistrationCases = [
+      {
+        testName: 'sub-transactions',
+        fields: {subTransactions},
+        reason:
           ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_SUB_TRANSACTIONS,
-          'transaction_body.sub_transactions',
-        ),
-      )
-    })
+        position: 'transaction_body.sub_transactions',
+      },
+      {
+        testName: 'direct deposits',
+        fields: {directDeposits},
+        reason:
+          ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_DIRECT_DEPOSITS,
+        position: 'transaction_body.direct_deposits',
+      },
+    ]
+    for (const {testName, fields, reason, position} of poolRegistrationCases) {
+      it(`Pool registration with ${testName}`, () => {
+        const cbor = fromHex(poolRegistrationCase.cbor)
+        const errors = validateTxCommon(cbor, cbor, {
+          ...poolRegistrationCase.txBody,
+          ...fields,
+        })
+        expect(errors).to.deep.include(err(reason, position))
+      })
+    }
 
     it('Sub-transaction alone', () => {
       const cbor = `83a3${SUB_TX_BODY_INPUTS}018005a0a0f6`

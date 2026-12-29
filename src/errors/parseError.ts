@@ -112,6 +112,9 @@ export enum ParseErrorReason {
 
   INVALID_REQUIRED_TOP_LEVEL_GUARDS = 'Invalid required top-level guards',
 
+  INVALID_DIRECT_DEPOSIT_AMOUNT = 'Invalid direct deposit amount',
+  INVALID_DIRECT_DEPOSITS = 'Invalid direct deposits',
+
   INVALID_TX_CBOR = 'Invalid transaction CBOR',
   INVALID_TX_BODY_CBOR = 'Invalid transaction body CBOR',
   INVALID_TX_BODY_UNKNOWN_ITEMS = 'Transaction body contains unknown items',
