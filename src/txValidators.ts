@@ -7,6 +7,8 @@ import type {
   Mint,
   Multiasset,
   RequiredSigners,
+  AccountBalanceInterval,
+  DirectDeposit,
   RequiredTopLevelGuard,
   SubTransaction,
   SubTransactionBody,
@@ -21,7 +23,13 @@ import type {
   VoterVotes,
   PoolRegistrationCertificate,
 } from './types'
-import {AmountType, CertificateType, DatumType, TxOutputFormat} from './types'
+import {
+  AccountBalanceIntervalType,
+  AmountType,
+  CertificateType,
+  DatumType,
+  TxOutputFormat,
+} from './types'
 import {subTxPartsCbor} from './originalCbor'
 import {serializeSubTxBody} from './txSerializers'
 import {bind, encodeToCbor, unreachable} from './utils'
@@ -436,6 +444,51 @@ function* validateVotingProcedures(
   }
 }
 
+function* validateDirectDeposits(
+  directDeposits: DirectDeposit[],
+): ValidatorReturnType {
+  yield* validateListConstraints(
+    directDeposits,
+    'transaction_body.direct_deposits',
+    false,
+  )
+
+  for (const {rewardAccount, amount} of directDeposits) {
+    yield* validateUint64(
+      amount,
+      `transaction_body.direct_deposits[${rewardAccount.toString('hex')}]`,
+    )
+  }
+}
+
+function* validateAccountBalanceIntervals(
+  intervals: AccountBalanceInterval[],
+  position: string,
+): ValidatorReturnType {
+  yield* validateListConstraints(intervals, position, false)
+
+  for (const interval of intervals) {
+    const intervalPosition = `${position}[${interval.rewardAccount.toString('hex')}]`
+    switch (interval.type) {
+      case AccountBalanceIntervalType.EXACT:
+        yield* validateUint64(interval.balance, intervalPosition)
+        break
+      case AccountBalanceIntervalType.LOWER_BOUND:
+        yield* validateUint64(interval.lowerBound, intervalPosition)
+        break
+      case AccountBalanceIntervalType.UPPER_BOUND:
+        yield* validateUint64(interval.upperBound, intervalPosition)
+        break
+      case AccountBalanceIntervalType.BOTH_BOUNDS:
+        yield* validateUint64(interval.lowerBound, intervalPosition)
+        yield* validateUint64(interval.upperBound, intervalPosition)
+        break
+      default:
+        unreachable(interval)
+    }
+  }
+}
+
 /**
  * Checks if a transaction contains pool registration certificate; if it does,
  * runs a series of validators for pool registration transactions.
@@ -603,6 +656,30 @@ function* validatePoolRegistrationTransaction(
       'transaction_body.sub_transactions',
     ),
   )
+
+  yield* validate(
+    txBody.directDeposits === undefined,
+    err(
+      ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_DIRECT_DEPOSITS,
+      'transaction_body.direct_deposits',
+    ),
+  )
+
+  yield* validate(
+    txBody.accountBalanceIntervals === undefined,
+    err(
+      ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_ACCOUNT_BALANCE_INTERVALS,
+      'transaction_body.account_balance_intervals',
+    ),
+  )
+
+  yield* validate(
+    txBody.startingAccountBalanceIntervals === undefined,
+    err(
+      ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_STARTING_ACCOUNT_BALANCE_INTERVALS,
+      'transaction_body.starting_account_balance_intervals',
+    ),
+  )
 }
 
 /**
@@ -671,6 +748,21 @@ function* validateTxBody(txBody: AnyTransactionBody): ValidatorReturnType {
   yield* validateOptional(
     txBody.requiredTopLevelGuards,
     validateRequiredTopLevelGuards,
+  )
+  yield* validateOptional(txBody.directDeposits, validateDirectDeposits)
+  yield* validateOptional(
+    txBody.accountBalanceIntervals,
+    bind(
+      validateAccountBalanceIntervals,
+      'transaction_body.account_balance_intervals',
+    ),
+  )
+  yield* validateOptional(
+    txBody.startingAccountBalanceIntervals,
+    bind(
+      validateAccountBalanceIntervals,
+      'transaction_body.starting_account_balance_intervals',
+    ),
   )
 
   // extra checks for transactions containing stake pool registration certificates

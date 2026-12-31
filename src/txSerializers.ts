@@ -39,6 +39,9 @@ import {
   CredentialType,
   RequiredSigners,
   RequiredSignersFormat,
+  AccountBalanceInterval,
+  AccountBalanceIntervalType,
+  DirectDeposit,
   RequiredTopLevelGuard,
   SubTransaction,
   SubTransactionBody,
@@ -371,6 +374,38 @@ const serializeRequiredTopLevelGuards = (guards: RequiredTopLevelGuard[]) =>
     ]),
   )
 
+const serializeDirectDeposits = (
+  directDeposits: DirectDeposit[],
+): Map<RewardAccount, Coin> =>
+  new Map(
+    directDeposits.map(({rewardAccount, amount}) => [rewardAccount, amount]),
+  )
+
+const serializeAccountBalanceInterval = (interval: AccountBalanceInterval) => {
+  switch (interval.type) {
+    case AccountBalanceIntervalType.EXACT:
+      return interval.balance
+    case AccountBalanceIntervalType.LOWER_BOUND:
+      return [interval.lowerBound, null]
+    case AccountBalanceIntervalType.UPPER_BOUND:
+      return [null, interval.upperBound]
+    case AccountBalanceIntervalType.BOTH_BOUNDS:
+      return [interval.lowerBound, interval.upperBound]
+    default:
+      unreachable(interval)
+  }
+}
+
+const serializeAccountBalanceIntervals = (
+  intervals: AccountBalanceInterval[],
+) =>
+  new Map(
+    intervals.map((interval) => [
+      interval.rewardAccount,
+      serializeAccountBalanceInterval(interval),
+    ]),
+  )
+
 // The fields that a sub-transaction body and a transaction body share
 const serializeSubTxBodyFields = (
   txBody: Omit<SubTransactionBody, 'requiredTopLevelGuards'>,
@@ -419,6 +454,15 @@ const serializeSubTxBodyFields = (
   ],
   [TransactionBodyKeys.TREASURY, identity(txBody.treasury)],
   [TransactionBodyKeys.DONATION, identity(txBody.donation)],
+  [
+    TransactionBodyKeys.DIRECT_DEPOSITS,
+    txBody.directDeposits && serializeDirectDeposits(txBody.directDeposits),
+  ],
+  [
+    TransactionBodyKeys.ACCOUNT_BALANCE_INTERVALS,
+    txBody.accountBalanceIntervals &&
+      serializeAccountBalanceIntervals(txBody.accountBalanceIntervals),
+  ],
 ]
 
 export const serializeSubTxBody = (txBody: SubTransactionBody) =>
@@ -457,6 +501,13 @@ export const serializeTxBody = (txBody: TransactionBody) =>
     [
       TransactionBodyKeys.SUB_TRANSACTIONS,
       serializeCddlSetBaseOrUndefined(txBody.subTransactions, serializeSubTx),
+    ],
+    [
+      TransactionBodyKeys.STARTING_ACCOUNT_BALANCE_INTERVALS,
+      txBody.startingAccountBalanceIntervals &&
+        serializeAccountBalanceIntervals(
+          txBody.startingAccountBalanceIntervals,
+        ),
     ],
   ])
 

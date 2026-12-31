@@ -55,7 +55,12 @@ import {
   RequiredSigner,
   RequiredSigners,
   RequiredSignersFormat,
+  AccountBalanceInterval,
+  AccountBalanceIntervalBounds,
+  AccountBalanceIntervalType,
+  DirectDeposit,
   RequiredTopLevelGuard,
+  RewardAccount,
   KeyCredential,
   SubTransaction,
   SubTransactionBody,
@@ -1209,6 +1214,77 @@ export const parseRequiredTopLevelGuards = (
   return guards
 }
 
+const parseNonEmptyRewardAccountMap = <T>(
+  unparsed: unknown,
+  parseValue: Parser<T>,
+  errMsg: ParseErrorReason,
+): [RewardAccount, T][] => {
+  const entries = Array.from(
+    parseMap(unparsed, parseRewardAccount, parseValue, errMsg),
+  )
+  validate(entries.length > 0, errMsg)
+  // the map keys are byte strings, so the CBOR decoder does not reject duplicates
+  const rewardAccounts = new Set(
+    entries.map(([rewardAccount]) => rewardAccount.toString('hex')),
+  )
+  validate(rewardAccounts.size === entries.length, errMsg)
+  return entries
+}
+
+export const parseDirectDeposits = (unparsed: unknown): DirectDeposit[] =>
+  parseNonEmptyRewardAccountMap(
+    unparsed,
+    createParser(parseUint, ParseErrorReason.INVALID_DIRECT_DEPOSIT_AMOUNT),
+    ParseErrorReason.INVALID_DIRECT_DEPOSITS,
+  ).map(([rewardAccount, amount]) => ({rewardAccount, amount}))
+
+const parseAccountBalance = createParser(
+  parseUint,
+  ParseErrorReason.INVALID_ACCOUNT_BALANCE_INTERVAL,
+)
+
+const parseAccountBalanceInterval = (
+  unparsed: unknown,
+): AccountBalanceIntervalBounds => {
+  if (!isArray(unparsed)) {
+    return {
+      type: AccountBalanceIntervalType.EXACT,
+      balance: parseAccountBalance(unparsed),
+    }
+  }
+  const [lowerBound, upperBound] = parseTuple(
+    unparsed,
+    ParseErrorReason.INVALID_ACCOUNT_BALANCE_INTERVAL,
+    createParser(parseNullable, parseAccountBalance),
+    createParser(parseNullable, parseAccountBalance),
+  )
+  if (lowerBound !== null && upperBound !== null) {
+    return {
+      type: AccountBalanceIntervalType.BOTH_BOUNDS,
+      lowerBound,
+      upperBound,
+    }
+  }
+  if (lowerBound !== null) {
+    return {type: AccountBalanceIntervalType.LOWER_BOUND, lowerBound}
+  }
+  validate(
+    upperBound !== null,
+    ParseErrorReason.INVALID_ACCOUNT_BALANCE_INTERVAL,
+  )
+  return {type: AccountBalanceIntervalType.UPPER_BOUND, upperBound}
+}
+
+export const parseAccountBalanceIntervals = (
+  unparsed: unknown,
+  errMsg: ParseErrorReason,
+): AccountBalanceInterval[] =>
+  parseNonEmptyRewardAccountMap(
+    unparsed,
+    parseAccountBalanceInterval,
+    errMsg,
+  ).map(([rewardAccount, interval]) => ({rewardAccount, ...interval}))
+
 // The fields that a sub-transaction body and a transaction body share
 const parseSubTxBodyFields = (
   unparsedTxBody: Map<number, unknown>,
@@ -1265,10 +1341,21 @@ const parseSubTxBodyFields = (
     unparsedTxBody.get(TransactionBodyKeys.DONATION),
     parseDonation,
   ),
+  directDeposits: parseOptional(
+    unparsedTxBody.get(TransactionBodyKeys.DIRECT_DEPOSITS),
+    parseDirectDeposits,
+  ),
+  accountBalanceIntervals: parseOptional(
+    unparsedTxBody.get(TransactionBodyKeys.ACCOUNT_BALANCE_INTERVALS),
+    createParser(
+      parseAccountBalanceIntervals,
+      ParseErrorReason.INVALID_ACCOUNT_BALANCE_INTERVALS,
+    ),
+  ),
 })
 
 // sub_transaction_body: a transaction body without the fee, the collateral
-// fields and sub-transactions (CIP-118)
+// fields, sub-transactions and starting account balance intervals (CIP-118)
 export const parseSubTxBody = (unparsedTxBody: unknown): SubTransactionBody => {
   validate(
     isMapWithKeysOfType(unparsedTxBody, isNumber),
@@ -1351,6 +1438,15 @@ export const parseTxBody = (unparsedTxBody: unknown): TransactionBody => {
     subTransactions: parseOptional(
       unparsedTxBody.get(TransactionBodyKeys.SUB_TRANSACTIONS),
       parseSubTransactions,
+    ),
+    startingAccountBalanceIntervals: parseOptional(
+      unparsedTxBody.get(
+        TransactionBodyKeys.STARTING_ACCOUNT_BALANCE_INTERVALS,
+      ),
+      createParser(
+        parseAccountBalanceIntervals,
+        ParseErrorReason.INVALID_STARTING_ACCOUNT_BALANCE_INTERVALS,
+      ),
     ),
   }
 }

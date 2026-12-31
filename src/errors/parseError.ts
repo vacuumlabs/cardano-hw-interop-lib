@@ -108,9 +108,16 @@ export enum ParseErrorReason {
   INVALID_SUB_TX_CBOR = 'Invalid sub-transaction CBOR',
   INVALID_SUB_TX_BODY_CBOR = 'Invalid sub-transaction body CBOR',
   INVALID_SUB_TX_BODY_UNKNOWN_ITEMS = 'Sub-transaction body contains unknown items',
-  INVALID_SUB_TX_BODY_TOP_LEVEL_ONLY_ITEMS = 'Sub-transaction body contains items allowed only in a top-level transaction body (fee, collateral inputs, collateral return output, total collateral or sub-transactions)',
+  INVALID_SUB_TX_BODY_TOP_LEVEL_ONLY_ITEMS = 'Sub-transaction body contains items allowed only in a top-level transaction body (fee, collateral inputs, collateral return output, total collateral, sub-transactions or starting account balance intervals)',
 
   INVALID_REQUIRED_TOP_LEVEL_GUARDS = 'Invalid required top-level guards',
+
+  INVALID_DIRECT_DEPOSIT_AMOUNT = 'Invalid direct deposit amount',
+  INVALID_DIRECT_DEPOSITS = 'Invalid direct deposits',
+
+  INVALID_ACCOUNT_BALANCE_INTERVAL = 'Invalid account balance interval',
+  INVALID_ACCOUNT_BALANCE_INTERVALS = 'Invalid account balance intervals',
+  INVALID_STARTING_ACCOUNT_BALANCE_INTERVALS = 'Invalid starting account balance intervals',
 
   INVALID_TX_CBOR = 'Invalid transaction CBOR',
   INVALID_TX_BODY_CBOR = 'Invalid transaction body CBOR',

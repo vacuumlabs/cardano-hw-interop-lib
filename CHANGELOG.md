@@ -17,11 +17,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - a decoded transaction keeps the original CBOR of its sub-transactions, and encodes them as they are
 - `encodeRequiredTopLevelGuardDatum` for the datum of a required top-level guard; a decoded sub-transaction body keeps the original CBOR of each datum
 - pool registration transactions must not contain sub-transactions, and a sub-transaction body with a pool registration must not contain required top-level guards
+- support for direct deposits (key 25) and account balance intervals (key 26) in transaction and sub-transaction bodies, and for starting account balance intervals (key 27) in transaction bodies
+- pool registration transactions must not contain direct deposits, account balance intervals or starting account balance intervals
 
 ### Changed
 
 - `requiredSigners` has a `format` field and is either a set of key hashes or an ordered set of credentials (breaking)
-- a parsed `TransactionBody` has the field `subTransactions`
+- a parsed `TransactionBody` has the fields `subTransactions`, `directDeposits`, `accountBalanceIntervals` and `startingAccountBalanceIntervals`
 
 
 ## [3.0.2] - [December 21th 2023]

@@ -166,7 +166,10 @@ export const TransformTxTestCases: TransformTransactionTestCase[] = [
         proposalProcedures: undefined,
         treasury: undefined,
         donation: undefined,
+        directDeposits: undefined,
+        accountBalanceIntervals: undefined,
         subTransactions: undefined,
+        startingAccountBalanceIntervals: undefined,
       },
       witnessSet: new Map<unknown, unknown>([
         [
@@ -243,7 +246,10 @@ export const TransformTxTestCases: TransformTransactionTestCase[] = [
         proposalProcedures: undefined,
         treasury: undefined,
         donation: undefined,
+        directDeposits: undefined,
+        accountBalanceIntervals: undefined,
         subTransactions: undefined,
+        startingAccountBalanceIntervals: undefined,
       },
       witnessSet: new Map([
         [
@@ -416,7 +422,10 @@ export const TransformTxTestCases: TransformTransactionTestCase[] = [
         proposalProcedures: undefined,
         treasury: undefined,
         donation: undefined,
+        directDeposits: undefined,
+        accountBalanceIntervals: undefined,
         subTransactions: undefined,
+        startingAccountBalanceIntervals: undefined,
       },
       witnessSet: new Map<unknown, unknown>([
         [3, new Tagged(258, [Buffer.from('4701000022120011', 'hex')])],
@@ -599,7 +608,10 @@ export const TransformTxTestCases: TransformTransactionTestCase[] = [
         proposalProcedures: undefined,
         treasury: undefined,
         donation: undefined,
+        directDeposits: undefined,
+        accountBalanceIntervals: undefined,
         subTransactions: undefined,
+        startingAccountBalanceIntervals: undefined,
       },
       witnessSet: new Map<unknown, unknown>([
         [
