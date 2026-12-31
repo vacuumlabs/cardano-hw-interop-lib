@@ -8,6 +8,8 @@ import type {
   Multiasset,
   PoolRegistrationCertificate,
   ReferenceScript,
+  SubTransaction,
+  SubTransactionBody,
   Transaction,
   TransactionBody,
   TransactionOutput,
@@ -124,12 +126,16 @@ const transformAuxiliaryDataHash = (
     ? auxiliaryDataHash
     : blake2b256(encodeToCbor(auxiliaryData))
 
+// a transaction body or a sub-transaction body, which has a subset of its fields
+type AnyTransactionBody = SubTransactionBody & Partial<TransactionBody>
+
 // Add 258 tags everywhere if at least one is present.
 // In the future, when the tags are mandatory,
 // we should add them everywhere even if not present.
-export const makeSetTagsConsistent = (
-  txBody: TransactionBody,
-): TransactionBody => {
+// The sub-transactions (key 23) are left to transformTxBody.
+export const makeSetTagsConsistent = <T extends AnyTransactionBody>(
+  txBody: T,
+): T => {
   const poolRegistrationCertificate = txBody.certificates?.items.find(
     ({type}) => type === CertificateType.POOL_REGISTRATION,
   ) as PoolRegistrationCertificate
@@ -153,25 +159,110 @@ export const makeSetTagsConsistent = (
   return txBody
 }
 
+// transformations of the fields shared by a transaction and a sub-transaction body
+const transformSubTxBodyFields = <T extends AnyTransactionBody>(
+  txBody: T,
+  auxiliaryData: Unparsed,
+): T => ({
+  ...txBody,
+  outputs: txBody.outputs.map(transformTxOutput),
+  withdrawals: transformOptionalList(txBody.withdrawals),
+  auxiliaryDataHash: transformAuxiliaryDataHash(
+    txBody.auxiliaryDataHash,
+    auxiliaryData,
+  ),
+  votingProcedures: transformOptionalList(txBody.votingProcedures),
+})
+
+// makeSetTagsConsistent changes the sets in place, so copy them first
+const copySubTxBodySets = (body: SubTransactionBody): SubTransactionBody => ({
+  ...body,
+  inputs: {...body.inputs},
+  ...(body.certificates && {
+    certificates: {
+      ...body.certificates,
+      items: body.certificates.items.map((certificate) =>
+        certificate.type === CertificateType.POOL_REGISTRATION
+          ? {
+              ...certificate,
+              poolParams: {
+                ...certificate.poolParams,
+                poolOwners: {...certificate.poolParams.poolOwners},
+              },
+            }
+          : certificate,
+      ),
+    },
+  }),
+  ...(body.requiredSigners && {requiredSigners: {...body.requiredSigners}}),
+  ...(body.referenceInputs && {referenceInputs: {...body.referenceInputs}}),
+  ...(body.proposalProcedures && {
+    proposalProcedures: {...body.proposalProcedures},
+  }),
+})
+
+/**
+ * Transforms the body of a sub-transaction like a transaction body,
+ * except the script data hash (see transformSubTx).
+ */
+const transformSubTxBodyOnly = (subTx: SubTransaction): SubTransaction => ({
+  ...subTx,
+  body: makeSetTagsConsistent(
+    transformSubTxBodyFields(
+      copySubTxBodySets(subTx.body),
+      subTx.auxiliaryData,
+    ),
+  ),
+})
+
 export const transformTxBody = (
   txBody: TransactionBody,
   auxiliaryData: Unparsed,
 ): TransactionBody => {
   const transformedBody = {
-    ...txBody,
-    outputs: txBody.outputs.map(transformTxOutput),
-    withdrawals: transformOptionalList(txBody.withdrawals),
-    auxiliaryDataHash: transformAuxiliaryDataHash(
-      txBody.auxiliaryDataHash,
-      auxiliaryData,
-    ),
+    ...transformSubTxBodyFields(txBody, auxiliaryData),
     collateralReturnOutput:
       txBody.collateralReturnOutput &&
       transformTxOutput(txBody.collateralReturnOutput),
-    votingProcedures: transformOptionalList(txBody.votingProcedures),
+    // signed sub-transactions must not change, only the set tag of key 23 is removed
+    subTransactions: txBody.subTransactions && {
+      ...txBody.subTransactions,
+      hasTag: false,
+    },
   }
   return makeSetTagsConsistent(transformedBody)
 }
+
+const transformSubTxScriptDataHash = (
+  subTx: SubTransaction,
+  costModels?: CostModels,
+  usedCostModelLanguages?: CostModelLanguageName[],
+): SubTransaction => ({
+  ...subTx,
+  body: {
+    ...subTx.body,
+    scriptDataHash: transformScriptDataHash(
+      subTx.body.scriptDataHash,
+      subTx.witnessSet,
+      costModels,
+      usedCostModelLanguages,
+    ),
+  },
+})
+
+/**
+ * Transforms a sub-transaction alone like transformTx transforms a transaction.
+ */
+export const transformSubTx = (
+  subTx: SubTransaction,
+  costModels?: CostModels,
+  usedCostModelLanguages?: CostModelLanguageName[],
+): SubTransaction =>
+  transformSubTxScriptDataHash(
+    transformSubTxBodyOnly(subTx),
+    costModels,
+    usedCostModelLanguages,
+  )
 
 export const transformTx = (
   tx: Transaction,

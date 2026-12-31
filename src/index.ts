@@ -3,7 +3,19 @@ import * as parsers from './txParsers'
 import * as serializers from './txSerializers'
 import * as transformers from './txTransformers'
 import {validateTxCommon} from './txValidators'
-import type {Transaction, TransactionBody} from './types'
+import type {
+  RequiredTopLevelGuard,
+  SubTransaction,
+  SubTransactionBody,
+  Transaction,
+  TransactionBody,
+} from './types'
+import {
+  subTxPartsCbor,
+  txBodyCbor,
+  withOriginalDatumCbor,
+  withOriginalSubTxCbor,
+} from './originalCbor'
 import {decodeCbor, encodeToCbor} from './utils'
 
 export type {ValidationError} from './errors'
@@ -19,7 +31,7 @@ export * from './types'
  * @returns Decoded TransactionBody object
  */
 export const decodeTxBody = (txBodyCbor: Buffer): TransactionBody =>
-  parsers.parseTxBody(decodeCbor(txBodyCbor))
+  withOriginalSubTxCbor(parsers.parseTxBody(decodeCbor(txBodyCbor)), txBodyCbor)
 
 /**
  * Takes a Buffer of CBOR encoded transaction and decodes it
@@ -28,8 +40,10 @@ export const decodeTxBody = (txBodyCbor: Buffer): TransactionBody =>
  * @param {Buffer} txCbor The CBOR encoded input
  * @returns Decoded Transaction object
  */
-export const decodeTx = (txCbor: Buffer): Transaction =>
-  parsers.parseTx(decodeCbor(txCbor))
+export const decodeTx = (txCbor: Buffer): Transaction => {
+  const tx = parsers.parseTx(decodeCbor(txCbor))
+  return {...tx, body: withOriginalSubTxCbor(tx.body, txBodyCbor(txCbor))}
+}
 
 /**
  * Takes a transaction body and encodes it back to it's CBOR representation.
@@ -52,6 +66,100 @@ export const encodeTxBody = (txBody: TransactionBody): Buffer =>
  */
 export const encodeTx = (tx: Transaction): Buffer =>
   encodeToCbor(serializers.serializeTx(tx))
+
+/**
+ * Takes a Buffer of CBOR encoded sub-transaction body (CIP-118) and decodes it
+ * to a SubTransactionBody object
+ *
+ * @param {Buffer} subTxBodyCbor The CBOR encoded input
+ * @returns Decoded SubTransactionBody object
+ */
+export const decodeSubTxBody = (subTxBodyCbor: Buffer): SubTransactionBody =>
+  withOriginalDatumCbor(
+    parsers.parseSubTxBody(decodeCbor(subTxBodyCbor)),
+    subTxBodyCbor,
+  )
+
+/**
+ * Takes a Buffer of CBOR encoded sub-transaction (CIP-118) and decodes it
+ * to a SubTransaction object. This is the format of a sub-transaction in a
+ * transaction body and in the files of cardano-cli `sub-transaction` commands.
+ *
+ * @param {Buffer} subTxCbor The CBOR encoded input
+ * @returns Decoded SubTransaction object
+ */
+export const decodeSubTx = (subTxCbor: Buffer): SubTransaction => {
+  const subTx = parsers.parseSubTx(decodeCbor(subTxCbor))
+  return {
+    ...subTx,
+    body: withOriginalDatumCbor(subTx.body, subTxPartsCbor(subTxCbor)[0]),
+  }
+}
+
+/**
+ * Takes a sub-transaction body and encodes it back to its CBOR representation.
+ * Uses canonical CBOR serialization format, like `encodeTxBody`.
+ *
+ * @param {SubTransactionBody} subTxBody
+ * @returns Buffer containing the CBOR encoded `subTxBody`
+ */
+export const encodeSubTxBody = (subTxBody: SubTransactionBody): Buffer =>
+  encodeToCbor(serializers.serializeSubTxBody(subTxBody))
+
+/**
+ * Takes a sub-transaction and encodes it back to its CBOR representation.
+ * Uses canonical CBOR serialization format, like `encodeTx`.
+ *
+ * @param {SubTransaction} subTx
+ * @returns Buffer containing the CBOR encoded `subTx`
+ */
+export const encodeSubTx = (subTx: SubTransaction): Buffer =>
+  encodeToCbor(serializers.serializeSubTx(subTx))
+
+/**
+ * Encodes the witness set of a sub-transaction. For a sub-transaction in a
+ * transaction body, these are the original bytes, which the transaction body
+ * includes as they are.
+ *
+ * @param {SubTransaction} subTx
+ * @returns Buffer containing the CBOR encoded witness set
+ */
+export const encodeSubTxWitnessSet = (subTx: SubTransaction): Buffer =>
+  subTx.originalCbor
+    ? subTxPartsCbor(subTx.originalCbor)[1]
+    : encodeToCbor(subTx.witnessSet)
+
+/**
+ * Encodes the auxiliary data of a sub-transaction, or returns null if the
+ * sub-transaction has none (`nil`). The same remark applies as for
+ * `encodeSubTxWitnessSet`.
+ *
+ * @param {SubTransaction} subTx
+ * @returns Buffer containing the CBOR encoded auxiliary data, or null
+ */
+export const encodeSubTxAuxiliaryData = (
+  subTx: SubTransaction,
+): Buffer | null => {
+  if (subTx.auxiliaryData === null) return null
+  return subTx.originalCbor
+    ? subTxPartsCbor(subTx.originalCbor)[2]
+    : encodeToCbor(subTx.auxiliaryData)
+}
+
+/**
+ * Encodes the datum of a required top-level guard, or returns null if the
+ * guard has none (`nil`). For a decoded guard, these are the original bytes,
+ * which the sub-transaction body includes as they are.
+ *
+ * @param {RequiredTopLevelGuard} guard
+ * @returns Buffer containing the CBOR encoded datum, or null
+ */
+export const encodeRequiredTopLevelGuardDatum = (
+  guard: RequiredTopLevelGuard,
+): Buffer | null => {
+  if (guard.datum === null) return null
+  return guard.originalDatumCbor ?? encodeToCbor(guard.datum)
+}
 
 /**
  * Takes a Buffer of CBOR encoded transaction body and validates it according to
@@ -84,11 +192,30 @@ export const validateTx = (txCbor: Buffer): ValidationError[] => {
 }
 
 /**
+ * Takes a Buffer of CBOR encoded sub-transaction (CIP-118) and validates it
+ * like `validateTx` validates a transaction, returns an array of found
+ * validation errors.
+ *
+ * Assumes that subTxCbor is a valid CBOR. If not, this function might throw an error.
+ *
+ * @param {Buffer} subTxCbor The CBOR encoded sub-transaction
+ * @returns Found validation errors
+ */
+export const validateSubTx = (subTxCbor: Buffer): ValidationError[] => {
+  const subTx = decodeSubTx(subTxCbor)
+  const canonicalSubTxCbor = encodeSubTx(subTx)
+  return validateTxCommon(subTxCbor, canonicalSubTxCbor, subTx.body)
+}
+
+/**
  * Takes a transaction body and applies transformations on it to fix fixable
  * validation errors. The result of the transformation is equivalent to the
  * input, but the size of the serialized transaction body might decrease
  * (or even increase in some very rare cases).
  * Returns a new transformed transaction body.
+ *
+ * The sub-transactions (CIP-118) stay as they were signed, only their set tag
+ * is removed.
  *
  * @param {TransactionBody} txBody
  * @returns Transformed transaction body
@@ -127,3 +254,17 @@ export const transformTxBody = transformers.transformTxBody
  * @returns Transformed transaction
  */
 export const transformTx = transformers.transformTx
+
+/**
+ * Takes a sub-transaction (CIP-118) and applies the transformations of
+ * `transformTx` on it. Returns a new transformed sub-transaction.
+ *
+ * Any change of the sub-transaction body changes the sub-transaction ID, so
+ * the transformation invalidates the key witnesses of the sub-transaction.
+ *
+ * @param {SubTransaction} subTx
+ * @param {CostModels} [costModels] See `transformTx`
+ * @param {CostModelLanguageName[]} [usedCostModelLanguages] See `transformTx`
+ * @returns Transformed sub-transaction
+ */
+export const transformSubTx = transformers.transformSubTx

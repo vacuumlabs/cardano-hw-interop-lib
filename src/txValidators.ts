@@ -7,6 +7,9 @@ import type {
   Mint,
   Multiasset,
   RequiredSigners,
+  RequiredTopLevelGuard,
+  SubTransaction,
+  SubTransactionBody,
   TransactionBody,
   TransactionInput,
   TransactionOutput,
@@ -19,7 +22,9 @@ import type {
   PoolRegistrationCertificate,
 } from './types'
 import {AmountType, CertificateType, DatumType, TxOutputFormat} from './types'
-import {bind, unreachable} from './utils'
+import {subTxPartsCbor} from './originalCbor'
+import {serializeSubTxBody} from './txSerializers'
+import {bind, encodeToCbor, unreachable} from './utils'
 
 const UINT16_MAX = 65535
 const MAX_UINT_64_STR = '18446744073709551615'
@@ -27,6 +32,9 @@ const MIN_INT_64_STR = '-9223372036854775808'
 const MAX_INT_64_STR = '9223372036854775807'
 
 type ValidatorReturnType = Generator<ValidationError>
+
+// a transaction body or a sub-transaction body, which has a subset of its fields
+type AnyTransactionBody = SubTransactionBody & Partial<TransactionBody>
 
 /**
  * Validate the given `cond` yielding the `err` if validation fails
@@ -339,6 +347,16 @@ function* validateRequiredSigners(
   )
 }
 
+function* validateRequiredTopLevelGuards(
+  guards: RequiredTopLevelGuard[],
+): ValidatorReturnType {
+  yield* validateListConstraints(
+    guards,
+    'transaction_body.required_top_level_guards',
+    false,
+  )
+}
+
 function* validateReferenceInputs(
   referenceInputs: CddlNonEmptySet<TransactionInput>,
 ): ValidatorReturnType {
@@ -423,7 +441,7 @@ function* validateVotingProcedures(
  * runs a series of validators for pool registration transactions.
  */
 function* validatePoolRegistrationTransaction(
-  txBody: TransactionBody,
+  txBody: AnyTransactionBody,
 ): ValidatorReturnType {
   // If the transaction doesn't contain pool registration certificates we can
   // skip all the validations.
@@ -569,6 +587,22 @@ function* validatePoolRegistrationTransaction(
       'transaction_body.donation',
     ),
   )
+
+  yield* validate(
+    txBody.requiredTopLevelGuards === undefined,
+    err(
+      ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_REQUIRED_TOP_LEVEL_GUARDS,
+      'transaction_body.required_top_level_guards',
+    ),
+  )
+
+  yield* validate(
+    txBody.subTransactions === undefined,
+    err(
+      ValidationErrorReason.POOL_REGISTRATION_CERTIFICATE_WITH_SUB_TRANSACTIONS,
+      'transaction_body.sub_transactions',
+    ),
+  )
 }
 
 /**
@@ -577,10 +611,14 @@ function* validatePoolRegistrationTransaction(
  *
  * Assumes that txBody is a valid CBOR. If not, this function might throw an error.
  */
-function* validateTxBody(txBody: TransactionBody): ValidatorReturnType {
+function* validateTxBody(txBody: AnyTransactionBody): ValidatorReturnType {
   yield* validateTxInputs(txBody.inputs)
   yield* validateTxOutputs(txBody.outputs)
-  yield* validateUint64(txBody.fee, 'transaction_body.fee')
+  // a sub-transaction body has no fee
+  yield* validateOptional(
+    txBody.fee,
+    bind(validateUint64, 'transaction_body.fee'),
+  )
   yield* validateOptional(
     txBody.ttl,
     bind(validateUint64, 'transaction_body.ttl'),
@@ -630,6 +668,10 @@ function* validateTxBody(txBody: TransactionBody): ValidatorReturnType {
     txBody.donation,
     bind(validateUint64, 'transaction_body.donation'),
   )
+  yield* validateOptional(
+    txBody.requiredTopLevelGuards,
+    validateRequiredTopLevelGuards,
+  )
 
   // extra checks for transactions containing stake pool registration certificates
   yield* validatePoolRegistrationTransaction(txBody)
@@ -657,13 +699,73 @@ function* validateTxBody(txBody: TransactionBody): ValidatorReturnType {
 }
 
 /**
+ * Validates the sub-transactions in a transaction body. Each sub-transaction
+ * body is validated like a transaction body. A sub-transaction is already
+ * signed, so none of its errors is fixable.
+ */
+function* validateSubTransactions(
+  subTransactions: CddlNonEmptyOrderedSet<SubTransaction>,
+): ValidatorReturnType {
+  yield* validateListConstraints(
+    subTransactions.items,
+    'transaction_body.sub_transactions',
+    false,
+  )
+  // the ledger accepts the set tag on key 23, but hardware wallets serialize
+  // sub-transactions as a plain array (as the ledger and cardano-cli encode
+  // them), so a tag would give a different transaction ID on the device
+  yield* validate(
+    !subTransactions.hasTag,
+    err(
+      ValidationErrorReason.SUB_TRANSACTIONS_MUST_NOT_HAVE_SET_TAG,
+      'transaction_body.sub_transactions',
+    ),
+  )
+
+  for (const [i, subTransaction] of subTransactions.items.entries()) {
+    const position = `transaction_body.sub_transactions[${i}]`
+    // hardware wallets serialize a sub-transaction body canonically, the
+    // witness set and the auxiliary data are sent as they are
+    if (subTransaction.originalCbor) {
+      // hardware wallets write the definite minimal array(3) header 0x83
+      yield* validate(
+        subTransaction.originalCbor[0] === 0x83,
+        err(
+          ValidationErrorReason.SUB_TRANSACTION_HEADER_CBOR_IS_NOT_CANONICAL,
+          position,
+        ),
+      )
+      yield* validate(
+        subTxPartsCbor(subTransaction.originalCbor)[0].equals(
+          encodeToCbor(serializeSubTxBody(subTransaction.body)),
+        ),
+        err(
+          ValidationErrorReason.SUB_TRANSACTION_BODY_CBOR_IS_NOT_CANONICAL,
+          `${position}.body`,
+        ),
+      )
+    }
+    for (const error of validateTxBody(subTransaction.body)) {
+      yield {
+        ...error,
+        fixable: false,
+        position: error.position.replace(
+          /^transaction_body/,
+          `${position}.body`,
+        ),
+      }
+    }
+  }
+}
+
+/**
  * Runs a series of validators against the given input, returning all the
  * validation errors found.
  */
 export const validateTxCommon = (
   inputCbor: Buffer,
   canonicalCbor: Buffer,
-  txBody: TransactionBody,
+  txBody: AnyTransactionBody,
 ): ValidationError[] => [
   // Collect the errors from all the validations
   ...validate(
@@ -671,4 +773,5 @@ export const validateTxCommon = (
     err(ValidationErrorReason.CBOR_IS_NOT_CANONICAL, 'transaction'),
   ),
   ...validateTxBody(txBody),
+  ...validateOptional(txBody.subTransactions, validateSubTransactions),
 ]

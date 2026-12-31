@@ -39,11 +39,15 @@ import {
   CredentialType,
   RequiredSigners,
   RequiredSignersFormat,
+  RequiredTopLevelGuard,
+  SubTransaction,
+  SubTransactionBody,
 } from './types'
 import {
   BabbageTransactionOutputKeys,
   CborTag,
   filteredMap,
+  RawCbor,
   TransactionBodyKeys,
   unreachable,
 } from './utils'
@@ -359,37 +363,84 @@ export const serializeProposalProcedure = (procedure: ProposalProcedure) => [
   serializeAnchor(procedure.anchor),
 ]
 
+const serializeRequiredTopLevelGuards = (guards: RequiredTopLevelGuard[]) =>
+  new Map(
+    guards.map(({credential, datum, originalDatumCbor}) => [
+      serializeCredential(credential),
+      originalDatumCbor ? new RawCbor(originalDatumCbor) : datum,
+    ]),
+  )
+
+// The fields that a sub-transaction body and a transaction body share
+const serializeSubTxBodyFields = (
+  txBody: Omit<SubTransactionBody, 'requiredTopLevelGuards'>,
+): [TransactionBodyKeys, unknown][] => [
+  [
+    TransactionBodyKeys.INPUTS,
+    serializeCddlSetBase(txBody.inputs, serializeTxInput),
+  ],
+  [TransactionBodyKeys.OUTPUTS, txBody.outputs.map(serializeTxOutput)],
+  [TransactionBodyKeys.TTL, identity(txBody.ttl)],
+  [
+    TransactionBodyKeys.CERTIFICATES,
+    serializeCddlSetBaseOrUndefined(txBody.certificates, serializeCertificate),
+  ],
+  [
+    TransactionBodyKeys.WITHDRAWALS,
+    txBody.withdrawals && serializeWithdrawals(txBody.withdrawals),
+  ],
+  [TransactionBodyKeys.AUXILIARY_DATA_HASH, identity(txBody.auxiliaryDataHash)],
+  [
+    TransactionBodyKeys.VALIDITY_INTERVAL_START,
+    identity(txBody.validityIntervalStart),
+  ],
+  [TransactionBodyKeys.MINT, txBody.mint && serializeMultiasset(txBody.mint)],
+  [TransactionBodyKeys.SCRIPT_DATA_HASH, identity(txBody.scriptDataHash)],
+  [
+    TransactionBodyKeys.REQUIRED_SIGNERS,
+    txBody.requiredSigners && serializeRequiredSigners(txBody.requiredSigners),
+  ],
+  [TransactionBodyKeys.NETWORK_ID, identity(txBody.networkId)],
+  [
+    TransactionBodyKeys.REFERENCE_INPUTS,
+    serializeCddlSetBaseOrUndefined(txBody.referenceInputs, serializeTxInput),
+  ],
+  [
+    TransactionBodyKeys.VOTING_PROCEDURES,
+    txBody.votingProcedures &&
+      serializeVotingProcedures(txBody.votingProcedures),
+  ],
+  [
+    TransactionBodyKeys.PROPOSAL_PROCEDURES,
+    serializeCddlSetBaseOrUndefined(
+      txBody.proposalProcedures,
+      serializeProposalProcedure,
+    ),
+  ],
+  [TransactionBodyKeys.TREASURY, identity(txBody.treasury)],
+  [TransactionBodyKeys.DONATION, identity(txBody.donation)],
+]
+
+export const serializeSubTxBody = (txBody: SubTransactionBody) =>
+  filteredMap<TransactionBodyKeys, unknown>([
+    ...serializeSubTxBodyFields(txBody),
+    [
+      TransactionBodyKeys.REQUIRED_TOP_LEVEL_GUARDS,
+      txBody.requiredTopLevelGuards &&
+        serializeRequiredTopLevelGuards(txBody.requiredTopLevelGuards),
+    ],
+  ])
+
+export const serializeSubTx = (subTx: SubTransaction) =>
+  subTx.originalCbor
+    ? new RawCbor(subTx.originalCbor)
+    : [serializeSubTxBody(subTx.body), subTx.witnessSet, subTx.auxiliaryData]
+
 export const serializeTxBody = (txBody: TransactionBody) =>
   filteredMap<TransactionBodyKeys, unknown>([
-    [
-      TransactionBodyKeys.INPUTS,
-      serializeCddlSetBase(txBody.inputs, serializeTxInput),
-    ],
-    [TransactionBodyKeys.OUTPUTS, txBody.outputs.map(serializeTxOutput)],
+    ...serializeSubTxBodyFields(txBody),
     [TransactionBodyKeys.FEE, identity(txBody.fee)],
-    [TransactionBodyKeys.TTL, identity(txBody.ttl)],
-    [
-      TransactionBodyKeys.CERTIFICATES,
-      serializeCddlSetBaseOrUndefined(
-        txBody.certificates,
-        serializeCertificate,
-      ),
-    ],
-    [
-      TransactionBodyKeys.WITHDRAWALS,
-      txBody.withdrawals && serializeWithdrawals(txBody.withdrawals),
-    ],
     [TransactionBodyKeys.UPDATE, identity(txBody.update)],
-    [
-      TransactionBodyKeys.AUXILIARY_DATA_HASH,
-      identity(txBody.auxiliaryDataHash),
-    ],
-    [
-      TransactionBodyKeys.VALIDITY_INTERVAL_START,
-      identity(txBody.validityIntervalStart),
-    ],
-    [TransactionBodyKeys.MINT, txBody.mint && serializeMultiasset(txBody.mint)],
-    [TransactionBodyKeys.SCRIPT_DATA_HASH, identity(txBody.scriptDataHash)],
     [
       TransactionBodyKeys.COLLATERAL_INPUTS,
       serializeCddlSetBaseOrUndefined(
@@ -398,35 +449,15 @@ export const serializeTxBody = (txBody: TransactionBody) =>
       ),
     ],
     [
-      TransactionBodyKeys.REQUIRED_SIGNERS,
-      txBody.requiredSigners &&
-        serializeRequiredSigners(txBody.requiredSigners),
-    ],
-    [TransactionBodyKeys.NETWORK_ID, identity(txBody.networkId)],
-    [
       TransactionBodyKeys.COLLATERAL_RETURN_OUTPUT,
       txBody.collateralReturnOutput &&
         serializeTxOutput(txBody.collateralReturnOutput),
     ],
     [TransactionBodyKeys.TOTAL_COLLATERAL, identity(txBody.totalCollateral)],
     [
-      TransactionBodyKeys.REFERENCE_INPUTS,
-      serializeCddlSetBaseOrUndefined(txBody.referenceInputs, serializeTxInput),
+      TransactionBodyKeys.SUB_TRANSACTIONS,
+      serializeCddlSetBaseOrUndefined(txBody.subTransactions, serializeSubTx),
     ],
-    [
-      TransactionBodyKeys.VOTING_PROCEDURES,
-      txBody.votingProcedures &&
-        serializeVotingProcedures(txBody.votingProcedures),
-    ],
-    [
-      TransactionBodyKeys.PROPOSAL_PROCEDURES,
-      serializeCddlSetBaseOrUndefined(
-        txBody.proposalProcedures,
-        serializeProposalProcedure,
-      ),
-    ],
-    [TransactionBodyKeys.TREASURY, identity(txBody.treasury)],
-    [TransactionBodyKeys.DONATION, identity(txBody.donation)],
   ])
 
 export const serializeTx = (tx: Transaction) => {

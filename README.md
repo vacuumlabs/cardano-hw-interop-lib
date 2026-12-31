@@ -8,6 +8,7 @@ The provided functions operate on either a:
 
 - transaction body - only the transaction body as defined in the [CDDL](https://github.com/input-output-hk/cardano-ledger/blob/master/eras/alonzo/test-suite/cddl-files/alonzo.cddl#L50-L65)
 - transaction - as defined in the [CDDL](https://github.com/input-output-hk/cardano-ledger/blob/master/eras/alonzo/test-suite/cddl-files/alonzo.cddl#L13-L18) or outputted by `cardano-cli transaction build-raw`
+- sub-transaction - as defined in the [CDDL](https://github.com/IntersectMBO/cardano-ledger/blob/ee2f709102d1aeab90997d2fb402e2cfbcbba91b/eras/dijkstra/impl/cddl/data/dijkstra.cddl#L833-L834) or outputted by `cardano-cli sub-transaction build-raw`
 
 ### `decode`
 
@@ -16,11 +17,13 @@ Parses a CBOR encoded input into a `TransactionBody` or `Transaction`, respectiv
 ```ts
 decodeTxBody(txBodyCbor: Buffer) => TransactionBody
 decodeTx(txCbor: Buffer) => Transaction
+decodeSubTxBody(subTxBodyCbor: Buffer) => SubTransactionBody
+decodeSubTx(subTxCbor: Buffer) => SubTransaction
 ```
 
 The `TransactionBody` object mostly follows the CDDL, but sometimes makes small deviations for better developer experience, such as parsing certain tuples as objects, or maps as arrays because working with maps is cumbersome in JavaScript.
 
-When parsing a transaction, fields other than the transaction body are only decoded from CBOR and are not parsed according to the CDDL, in TypeScript they have type `unknown`.
+When parsing a transaction or a sub-transaction, fields other than its body are only decoded from CBOR and are not parsed according to the CDDL, in TypeScript they have type `unknown`.
 
 ### `encode`
 
@@ -29,7 +32,14 @@ Takes a `TransactionBody` or `Transaction` object and encodes it back to CBOR us
 ```ts
 encodeTxBody(txBody: TransactionBody) => Buffer
 encodeTx(tx: Transaction) => Buffer
+encodeSubTxBody(subTxBody: SubTransactionBody) => Buffer
+encodeSubTx(subTx: SubTransaction) => Buffer
+encodeSubTxWitnessSet(subTx: SubTransaction) => Buffer
+encodeSubTxAuxiliaryData(subTx: SubTransaction) => Buffer | null
+encodeRequiredTopLevelGuardDatum(guard: RequiredTopLevelGuard) => Buffer | null
 ```
+
+The sub-transactions of a decoded transaction are an exception: they are encoded with their original bytes, so that their signatures stay valid. `encodeSubTxWitnessSet`, `encodeSubTxAuxiliaryData` and `encodeRequiredTopLevelGuardDatum` also return the original bytes.
 
 ### `validate`
 
@@ -47,7 +57,10 @@ Available methods:
 ```ts
 validateTxBody(txBodyCbor: Buffer) => ValidationError[]
 validateTx(txCbor: Buffer) => ValidationError[]
+validateSubTx(subTxCbor: Buffer) => ValidationError[]
 ```
+
+Errors in a sub-transaction of a transaction are never fixable, because a change would invalidate its signatures.
 
 The list of all possible validation errors can be found [here](./src/errors/validationError.ts)
 
@@ -62,7 +75,14 @@ transformTx(
   costModels?: CostModels,
   usedCostModelLanguages?: CostModelLanguageName[],
 ) => Transaction
+transformSubTx(
+  subTx: SubTransaction,
+  costModels?: CostModels,
+  usedCostModelLanguages?: CostModelLanguageName[],
+) => SubTransaction
 ```
+
+`transformTx` and `transformTxBody` do not change the content of the sub-transactions. `transformSubTx` can change the ID of a sub-transaction, so use it before signing. The Plutus V4 cost models are not supported yet.
 
 Note: the length of the resulting CBOR might be increased or decreased which might affect the minimum required fee. An increase in CBOR length should be very rare.
 

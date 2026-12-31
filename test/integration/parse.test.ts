@@ -83,6 +83,17 @@ describe('Parse', () => {
         ),
       ).to.throw(ParseError, ParseErrorReason.INVALID_TX_BODY_UNKNOWN_ITEMS)
     })
+    it('Transaction body contains required top-level guards', () => {
+      expect(() =>
+        decodeTxBody(
+          Buffer.from(
+            // tx body map key 24 is allowed only in a sub-transaction body
+            'a400818258203b40265111d8bb3c3c608d95b3a0bf83461ace32d79336579a1939b3aad1c0b700018002182a1818a28200581cfea6646c67fb467f8a5425e9c752e1e262b0420ba4b638f39514049af68201581c0241f2d196f52a92fbd2183d03b370c30b6960cfdeae364ffabac889182a',
+            'hex',
+          ),
+        ),
+      ).to.throw(ParseError, ParseErrorReason.INVALID_TX_BODY_SUB_TX_ONLY_ITEMS)
+    })
   })
 
   describe('Invalid transactions', () => {
